@@ -14,6 +14,7 @@ const request = (server, method, rawPath) =>
       res.on("data", (c) => chunks.push(c));
       res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString() }));
     });
+    req.setTimeout(3000, () => req.destroy(new Error("응답이 없습니다(서버가 멈췄을 수 있음): " + rawPath)));
     req.on("error", reject);
     req.end();
   });
@@ -32,6 +33,7 @@ test("M04 사이트 폴더 밖 실제 파일은 두 단계 위여도 내주지 �
     assert.equal((await request(server, "GET", "/index.html")).status, 200);
   } finally {
     server.close();
+    server.closeAllConnections();
   }
 });
 
@@ -67,6 +69,7 @@ test("M04 이름이 접두사로 겹치는 형제 폴더, 심볼릭 링크, 잘�
       }
     } finally {
       server.close();
+    server.closeAllConnections();
     }
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
@@ -95,6 +98,7 @@ test("M04 vercel.json의 모든 source 규칙을 적용하고 모르는 규칙�
       assert.deepEqual([i.headers["x-all"], i.headers["x-assets"], i.headers["x-path"], i.headers["x-exact"]], ["1", undefined, "p", "e"]);
     } finally {
       server.close();
+    server.closeAllConnections();
     }
     for (const bad of [
       { headers: [{ source: "/a/(?!b)", headers: [] }] },

@@ -84,6 +84,12 @@ test("M01 포 수 올림의 부동소수점 오차 보정", () => {
   assert.equal(C.packCount(10.006, 10), 2);
   assert.equal(C.packCount(20, 10), 2);
   assert.equal(C.packCount(20.01, 10), 3);
+  // 나눗셈이 정수보다 아주 조금 크게 나오는 경우(2.1/0.3 = 7.000000000000001): 7포여야지 8포가 아니다
+  assert.equal(C.packCount(2.1, 0.3), 7);
+  assert.equal(C.packCount(2.7, 0.3), 9);
+  assert.equal(C.packCount(4.2, 0.3), 14);
+  assert.equal(C.packCount(2.1, 0.7), 3);
+  assert.equal(C.packCount(4.9, 0.7), 7);
 });
 
 test("M01 견적: 성분량 0(포 0개)이거나 면적 0이면 제외", () => {

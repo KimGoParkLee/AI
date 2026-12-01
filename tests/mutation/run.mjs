@@ -34,7 +34,8 @@ let port = 4600 + Math.floor(Math.random() * 200);
 const results = [];
 
 function runTests() {
-  const unit = spawnSync(process.execPath, ["--test", ...unitFiles], { cwd: tmp, encoding: "utf8" });
+  // 변이 때문에 서버가 멈추면 시험이 끝나지 않을 수 있어 시간 상한을 둔다(상한을 넘으면 잡은 것으로 본다).
+  const unit = spawnSync(process.execPath, ["--test", "--test-timeout=60000", ...unitFiles], { cwd: tmp, encoding: "utf8", timeout: 180000 });
   if (unit.status !== 0) {
     const m = (unit.stdout || "").match(/^✖ (.+?) \(/m);
     return "KILLED-unit " + (m ? m[1] : "");
