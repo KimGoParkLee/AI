@@ -1,0 +1,34 @@
+// @eslint/js 없이 필요한 규칙만 직접 고른다(devDependencies를 지시서의 네 개로 유지).
+const base = {
+  "no-undef": "error", "no-redeclare": "error", "no-dupe-keys": "error", "no-dupe-args": "error", "no-unreachable": "error",
+  "no-const-assign": "error", "no-func-assign": "error", "no-self-assign": "error", "no-unsafe-negation": "error",
+  "use-isnan": "error", "valid-typeof": "error", "no-cond-assign": "error", "no-fallthrough": "error", "no-sparse-arrays": "error",
+  "no-dupe-else-if": "error", "no-duplicate-case": "error", "no-empty-pattern": "error", "no-ex-assign": "error",
+  "no-global-assign": "error", "no-inner-declarations": "error", "no-irregular-whitespace": "error",
+  "no-unsafe-finally": "error", "no-useless-escape": "warn", "getter-return": "error", "constructor-super": "error",
+};
+
+const browser = Object.fromEntries(
+  ["window", "document", "localStorage", "location", "history", "navigator", "confirm", "alert", "console", "setTimeout",
+   "clearTimeout", "TextDecoder", "TextEncoder", "FileReader", "File", "Blob", "Option", "HTMLElement", "globalThis",
+   "EarthmatchCore", "requestAnimationFrame", "performance", "module", "CSS"].map((n) => [n, "readonly"]),
+);
+const node = Object.fromEntries(
+  ["process", "console", "Buffer", "URL", "setTimeout", "clearTimeout", "globalThis", "TextDecoder", "TextEncoder",
+   "performance", "module", "require", "document", "window", "localStorage", "location", "Storage", "File", "DataTransfer",
+   "Event", "DOMException", "Math", "EarthmatchCore", "history"].map((n) => [n, "readonly"]),
+);
+
+export default [
+  { ignores: ["node_modules/", "test-results/", "playwright-report/"] },
+  {
+    files: ["soil-prescription/site/*.js"],
+    languageOptions: { sourceType: "script", ecmaVersion: 2024, globals: browser },
+    rules: { ...base, "no-unused-vars": ["warn", { args: "none" }] },
+  },
+  {
+    files: ["tests/**/*.mjs", "*.mjs"],
+    languageOptions: { sourceType: "module", ecmaVersion: 2024, globals: node },
+    rules: { ...base, "no-unused-vars": ["warn", { args: "none" }], "no-empty": ["error", { allowEmptyCatch: true }] },
+  },
+];
