@@ -2341,3 +2341,262 @@ details.inputs-card[open] > summary {
     grid-column: 1 / -1;
   }
 }
+
+/* ===================================================================
+   가독성 우선: 큰 글씨, 단순한 면. (이 블록이 앞선 규칙보다 우선)
+   =================================================================== */
+:root {
+  --body-size: clamp(18px, 1.35vw, 20px);
+}
+.fine,
+.muted,
+.eyebrow,
+.unit,
+.report-foot,
+.rx-method,
+.pyeong-note,
+.track-range,
+.order-list small,
+.demo-note {
+  font-size: 16px;
+}
+.lead {
+  font-size: clamp(19px, 1.8vw, 22px);
+  line-height: 1.6;
+}
+.view-head h1 {
+  font-size: clamp(34px, 4.6vw, 50px);
+}
+.btn {
+  font-size: 17px;
+}
+.btn.btn-sm {
+  font-size: 16px;
+}
+table,
+th,
+td {
+  font-size: 17px;
+}
+.stepper li {
+  font-size: 16px;
+}
+.site-header nav {
+  font-size: 16px;
+}
+.field,
+.field > span {
+  font-size: 16px;
+}
+input:not([type="radio"]):not([type="file"]):not([type="checkbox"]):not([type="range"]),
+select {
+  font-size: 17px;
+  height: 48px;
+}
+
+/* ----- 랜딩: 사진 없는 단순한 띠 ----- */
+.plain-band {
+  padding-block: clamp(56px, 8vw, 96px);
+  border-top: 1px solid var(--line);
+}
+.plain-band h2 {
+  font-size: clamp(28px, 3.8vw, 40px);
+  margin-bottom: 28px;
+}
+.how-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+@media (max-width: 800px) {
+  .how-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.how-steps li {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 24px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.how-steps b {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: #06170c;
+  font-size: 20px;
+}
+.how-steps h3 {
+  font-size: 22px;
+}
+.how-steps p {
+  font-size: 18px;
+  color: var(--copy);
+}
+.example-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+@media (max-width: 800px) {
+  .example-figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.example-figures .fig {
+  display: grid;
+  gap: 6px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.example-figures strong {
+  font-size: clamp(32px, 4.4vw, 46px);
+  line-height: 1.15;
+  color: var(--accent);
+}
+.example-figures span {
+  font-size: 18px;
+  color: var(--copy);
+}
+.closing-band h2 {
+  margin-bottom: 22px;
+}
+.hero-ctas.left {
+  justify-content: flex-start;
+}
+
+/* ----- 대리검정 진행 ----- */
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 760px) {
+  .timeline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.timeline li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 17px;
+}
+.timeline b {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  font-size: 16px;
+}
+.timeline li.done {
+  color: var(--copy);
+}
+.timeline li.done b {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #06170c;
+}
+.timeline li.now {
+  color: var(--ink);
+  font-weight: 700;
+  border-color: var(--accent);
+}
+.timeline li.now b {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #06170c;
+}
+#receipt {
+  display: grid;
+  gap: 22px;
+}
+#receipt h2 {
+  font-size: 22px;
+}
+
+/* ----- 분석 결과: 단순한 표 ----- */
+#season-results {
+  display: grid;
+  gap: 28px;
+}
+.plain-result {
+  display: grid;
+  gap: 12px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.plain-title {
+  font-size: 26px;
+}
+.plain-title small {
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.plain-summary {
+  font-size: 19px;
+  line-height: 1.6;
+}
+.plain-summary b {
+  color: var(--over);
+}
+.plain-table {
+  min-width: 460px;
+}
+.plain-table th,
+.plain-table td {
+  font-size: 18px;
+  padding: 13px 12px;
+}
+.plain-table thead th {
+  font-size: 16px;
+  color: var(--muted);
+}
+.plain-table tbody th {
+  font-weight: 600;
+}
+.plain-table td b {
+  font-size: 20px;
+}
+.plain-table tr.off {
+  background: color-mix(in srgb, var(--over) 7%, transparent);
+}
+.plain-table .judge {
+  font-size: 17px;
+  padding: 3px 12px;
+}
+@media (max-width: 600px) {
+  .plain-table {
+    min-width: 0;
+  }
+  .plain-table th,
+  .plain-table td {
+    font-size: 16px;
+    padding: 10px 6px;
+  }
+  .plain-table .unit {
+    display: block;
+    font-size: 13px;
+  }
+}
