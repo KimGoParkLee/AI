@@ -366,6 +366,8 @@
   // 값 범위(F12). ph는 0 초과, 나머지는 0 이상 상한 이하. 벗어난 값은 읽지 않는다.
   var LIMITS = { ph: 14, ec: 50, om: 1000, p: 10000, k: 100, ca: 200, mg: 100, n: 10000, rn: 100, rp: 100, rk: 100, si: 5000 };
   var READING_KEYS = Object.keys(LIMITS);
+  // 주문·신청 입력 길이 한도. 입력칸 maxlength, 검증, 저장값 정리가 모두 이 값을 쓴다.
+  var FIELD_MAX = { name: 60, phone: 30, address: 200, memo: 200 };
   var KEY_NAMES = {
     ph: "산도(pH)", ec: "염류(EC)", om: "유기물", p: "인산", k: "칼륨", ca: "칼슘", mg: "마그네슘",
     n: "질소", rn: "질소 추천량", rp: "인산 추천량", rk: "칼리 추천량", si: "유효규산",
@@ -564,7 +566,7 @@
       });
     });
     var skippedRows = available.filter(function (r) { return rows.indexOf(r) < 0; });
-    return {
+    var result = {
       items: items,
       seasonal: true,
       skipped: skippedRows.map(function (r) { return r.id; }),
@@ -582,6 +584,10 @@
       // 주문 금액은 반올림한 행 금액의 합이다(표의 행 합계와 항상 같다).
       orderTotal: items.reduce(function (s, r) { return s + r.price; }, 0),
     };
+    // 화면에 보이는 두 금액(표준시비량 값, 결제 금액)과 그 차이. 절감액은 표시된 금액의 차다.
+    result.oldShown = Math.round(result.oldTotal);
+    result.saved = result.oldShown - result.orderTotal;
+    return result;
   }
 
   /* ---------- 숫자 · 글 읽기 ---------- */
@@ -600,6 +606,7 @@
     ec: ["dS/m"],
     om: ["g/kg"],
     n: ["mg/kg"],
+    si: ["mg/kg"],
     p: ["mg/kg"],
     k: ["cmolc/kg", "cmol⁺/kg"],
     ca: ["cmolc/kg", "cmol⁺/kg"],
@@ -621,7 +628,7 @@
     var signature = first.length <= 400 ? /pH,\s*OM,\s*P,\s*K,\s*Ca,\s*Mg\s+(.+)$/i.exec(first) : null;
     if (crop === "상추" && signature) {
       var data = signature[1]
-        .replace(/(?<=\d),(?=\d{3}\b)/g, "")
+        .replace(/(\d),(?=\d{3}\b)/g, "$1")
         .trim()
         .match(
           /^(\d+(?:\.\d+)?)\s+\S+\s+(\d+(?:\.\d+)?)\s+2(?:\.0)?\s*이하\s+(\d+(?:\.\d+)?)\s+\S+\s+(\d+(?:\.\d+)?)\s+\S+\s+(\d+(?:\.\d+)?)\s+\S+\s+(\d+(?:\.\d+)?)\s+\S+\s+(\d+(?:\.\d+)?)\s+\S+\s*$/,
@@ -670,17 +677,74 @@
     });
     return values;
   }
+  // 글 속에서 지원하는 작물을 찾는다. 한 글자 '벼'는 앞뒤가 한글이 아닌 낱말일 때만 인정한다.
+  var isHangul = function (ch) {
+    return ch !== undefined && ch !== "" && /[가-힣]/.test(ch);
+  };
+  function findCrop(s) {
+    var hit = null;
+    crops.some(function (c) {
+      for (var i = s.indexOf(c); i >= 0; i = s.indexOf(c, i + 1)) {
+        var prev = s.charAt(i - 1);
+        var next = s.charAt(i + c.length);
+        if (c === "벼" ? !isHangul(prev) && !isHangul(next) : next === "" || /[(\s,]/.test(next)) {
+          hit = c;
+          return true;
+        }
+      }
+      return false;
+    });
+    if (hit) return hit;
+    return crops.find(function (c) { return c !== "벼" && s.indexOf(c) >= 0; }) || null;
+  }
+  // 라벨이 붙지 않은 ㎡ 값 중 면적으로 읽을 첫 값. 'kg/1,000㎡', '10a(1,000㎡)', '1,000㎡당·기준'은 면적이 아니다.
+  // (정규식 lookbehind는 구형 Safari에서 스크립트를 죽이므로 쓰지 않고, 단위에서 거꾸로 걸어 읽는다.)
+  function bareArea(text) {
+    var re = /㎡|m²|m2/g;
+    var m;
+    var blank = function (ch) {
+      return ch === " " || ch === "\t";
+    };
+    while ((m = re.exec(text))) {
+      var j = m.index - 1;
+      while (j >= 0 && blank(text.charAt(j)) && m.index - j <= 4) j--;
+      var numEnd = j + 1;
+      var k = j;
+      while (k >= 0 && /[\d,.]/.test(text.charAt(k)) && numEnd - k <= 41) k--;
+      var numStr = text.slice(k + 1, numEnd);
+      var x = parseNumber(numStr);
+      if (x === null) continue;
+      var p = k;
+      while (p >= 0 && blank(text.charAt(p)) && k - p <= 3) p--;
+      if (text.charAt(p) === "/") continue;
+      if (text.charAt(p) === "(") {
+        var q = p - 1;
+        while (q >= 0 && blank(text.charAt(q))) q--;
+        if (text.charAt(q) === "a" || text.charAt(q) === "A") continue;
+      }
+      var after = text.slice(m.index + m[0].length, m.index + m[0].length + 8).replace(/^\s+/, "");
+      if (/^(?:당|기준|마다)/.test(after)) continue;
+      return x;
+    }
+    return null;
+  }
   // 흙토람 처방서 글에서 작물과 면적(㎡)을 찾는다. 못 찾으면 null.
-  // 우선순위: 라벨이 붙은 면적 > 라벨 없는 ㎡. 'kg/1,000㎡'처럼 단위 앞에 '/'가 있으면 면적이 아니다.
+  // 작물: '작물·작목·재배작물' 라벨이 있으면 그 값만 본다(지원하지 않는 작물이면 null, 다른 곳에서 대신 찾지 않는다).
+  // 면적 우선순위: 라벨이 붙은 면적 > 라벨 없는 ㎡.
   function readCropArea(text) {
     text = String(text == null ? "" : text);
-    var crop =
-      crops.find(function (c) { return new RegExp(c + "(?:\\(|\\s|$|,)").test(text); }) ||
-      crops.find(function (c) { return text.indexOf(c) >= 0; }) ||
-      null;
+    var crop;
+    var labelled = null;
+    text.split(/\r?\n/).some(function (line) {
+      if (line.length > TEXT_LINE_MAX) return false;
+      var m = /^\s*(?:작물|작목|재배작물)\s*[:=\t]\s*(.*)$/.exec(line);
+      if (m) labelled = m[1];
+      return Boolean(m);
+    });
+    crop = labelled !== null ? findCrop(labelled) : findCrop(text);
     var NUM = "(\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)";
     var candidates = [];
-    var field = text.match(new RegExp("\\(밭\\)\\s+" + NUM));
+    var field = text.match(new RegExp("\\((?:밭|논)\\)\\s+" + NUM));
     if (field) candidates.push(parseNumber(field[1]));
     var m2 = text.match(new RegExp("(?:면적|필지\\s*면적)[ \\t]*[:=\\t ][ \\t]*" + NUM + "[ \\t]*(?:㎡|m²|m2)"));
     if (m2) candidates.push(parseNumber(m2[1]));
@@ -689,8 +753,7 @@
       var pv = parseNumber(py[1]);
       candidates.push(pv === null ? null : pv * M2_PER_PYEONG);
     }
-    var bare = text.match(new RegExp("(?<!\\/[ \\t]{0,3})(?<![\\d,.])" + NUM + "\\s*(?:㎡|m²|m2)"));
-    if (bare) candidates.push(parseNumber(bare[1]));
+    candidates.push(bareArea(text));
     var area = candidates.find(function (x) { return x !== null && x !== undefined; });
     if (area === undefined) area = null;
     return { crop: crop, m2: validAreaM2(area) ? area : null };
@@ -883,13 +946,14 @@
         no: r.no,
         province: text(r.province, 60),
         place: text(r.place, 60),
-        name: text(r.name, 60),
-        phone: text(r.phone, 30),
+        name: text(r.name, FIELD_MAX.name),
+        phone: text(r.phone, FIELD_MAX.phone),
         stage: stage,
         createdAt: text(r.createdAt, 40),
         parcels: parcels,
       };
       if (r.cancelled === true) item.cancelled = true;
+      if (crops.indexOf(r.crop) >= 0 || r.crop === CASE_MODE || r.crop === MIXED) item.crop = r.crop;
       out.push(item);
     });
     return out;
@@ -916,10 +980,10 @@
       total: Number.isFinite(o.total) && o.total >= 0 ? o.total : sum(items.map(function (r) { return r.price; })),
       method: text(o.method, 40),
       date: text(o.date, 20),
-      name: text(o.name, 60),
-      phone: text(o.phone, 30),
-      address: text(o.address, 200),
-      memo: text(o.memo, 200),
+      name: text(o.name, FIELD_MAX.name),
+      phone: text(o.phone, FIELD_MAX.phone),
+      address: text(o.address, FIELD_MAX.address),
+      memo: text(o.memo, FIELD_MAX.memo),
       items: items,
       paidAt: text(o.paidAt, 40),
     };
@@ -951,7 +1015,7 @@
     DISTRICTS: DISTRICTS, crops: crops, CASES: CASES, LETTUCE: LETTUCE, cropRanges: cropRanges, COMPONENTS: COMPONENTS,
     STANDARD: STANDARD, SOURCES: SOURCES, MIN_RATE: MIN_RATE, RICE_SIO2_ASSUMED: RICE_SIO2_ASSUMED, LIMITS: LIMITS,
     READING_KEYS: READING_KEYS, KEY_NAMES: KEY_NAMES, priceFields: priceFields, GRADES: GRADES, blendFraction: blendFraction,
-    TEXT_MAX: TEXT_MAX, FILE_MAX: FILE_MAX,
+    FIELD_MAX: FIELD_MAX, TEXT_MAX: TEXT_MAX, FILE_MAX: FILE_MAX,
     present: present, sqm: sqm, status: status, word: word, fmt: fmt, formatKg: formatKg, rangeText: rangeText, sum: sum,
     measurements: measurements, rangeRule: rangeRule, soilRecommendation: soilRecommendation, seasonalPlan: seasonalPlan,
     packCount: packCount, validPrice: validPrice, pricesValid: pricesValid, costPerKg: costPerKg, itemPrice: itemPrice,
