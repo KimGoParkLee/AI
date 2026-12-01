@@ -163,6 +163,17 @@ test.describe("N05 예시가 사용자가 적은 값을 덮지 않는다", () =>
     await expect(page.locator('#slots [data-area="B"]')).toHaveValue("700");
     await expect(page.locator('#slots [data-crop-select="B"]')).toHaveValue("벼");
   });
+  test("N05 카드·신청 화면에서 고른 작물은 사용자가 고른 것으로 본다", async ({ page }) => {
+    await seed(page, farmSeed([{ id: "A", m2: 1000, crop: "상추", values: { ...LETTUCE_VALUES } }, { id: "B", m2: 500, crop: "상추" }]));
+    await go(page, "agency");
+    await page.locator('#parcel-list [data-crop-select="B"]').selectOption("고구마");
+    await go(page, "upload");
+    await upload(page, "B", "x.pdf", "%PDF", "application/pdf");
+    await expect(page.locator('.pcard[data-card="B"] .drop.done')).toBeVisible();
+    await expect(page.locator('#slots [data-crop-select="B"]')).toHaveValue("고구마");
+    await expect(page.locator('#slots [data-area="B"]')).toHaveValue("500");
+    expect((await store(page, "earthmatch-report-v3-필지별")).B.p).toBe(167);
+  });
   test("N05 아무것도 안 적은 필지는 지금처럼 예시 작물·면적으로 채운다(데모 흐름 불변)", async ({ page }) => {
     await go(page, "upload");
     await upload(page, "A", "x.pdf", "%PDF", "application/pdf");

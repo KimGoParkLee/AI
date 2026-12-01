@@ -47,6 +47,8 @@ test("N02 전각 콜론을 받고 공백만으로 구분된 줄은 읽지 않는
   assert.equal(line("pH：6.1").ph, 6.1);
   assert.equal(line("유기물 ： 25").om, 25);
   assert.equal(C.readCropArea("작물：상추").crop, "상추");
+  assert.equal(C.readCropArea("이전 작물: 고구마\n작물：상추").crop, "상추"); // 라벨 우선(전각 콜론도)
+  assert.equal(C.readCropArea("작물：마늘\n상추 밭").crop, null);
   assert.equal(C.readCropArea("면적：500㎡").m2, 500);
   assert.equal(C.readCropArea("면적：500평").m2, 500 * C.M2_PER_PYEONG);
   assert.deepEqual(line("유기물 25 g/kg\n칼륨 0.5\npH 6.1"), { _own: true });
@@ -75,6 +77,10 @@ test("N04 정수 배분(최대 잔여법)은 합계와 정확히 같다", () => 
   assert.deepEqual(C.allocateInts([0, 0, 0], 5).reduce((a, b) => a + b, 0), 5);
   assert.deepEqual(C.allocateInts([5, 5, 5], 0), [0, 0, 0]);
   assert.deepEqual(C.allocateInts([100, 200, 300], 600), [100, 200, 300]);
+  // 비례 몫 1.4 · 3.5 · 2.1 → 내림 1·3·2, 남은 1은 소수부가 가장 큰(0.5) 둘째에게
+  assert.deepEqual(C.allocateInts([0.2, 0.5, 0.3], 7), [1, 4, 2]);
+  // 비례 몫 1.6·0.2·1.4·0.8 → 내림 1·0·1·0, 남은 2는 소수부 0.8(넷째)·0.6(첫째) 순
+  assert.deepEqual(C.allocateInts([0.8, 0.1, 0.7, 0.4], 4), [2, 0, 1, 1]);
 });
 
 test("N04 정수 배분 속성: 합계가 맞고 각 몫은 비례 몫에서 1 이내", () => {
