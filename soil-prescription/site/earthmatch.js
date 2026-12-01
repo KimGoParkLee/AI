@@ -1239,8 +1239,8 @@
       "</div>" +
       barChart(q) +
       '<p class="fine">한 작기 · 비교 필지 ' +
-      q.items.map((p) => p.name).join("·") +
-      (q.skipped.length ? " · 검정값이나 면적이 없어 제외 " + q.skippedNames.join("·") : "") +
+      q.items.map((p) => esc(p.name)).join("·") +
+      (q.skipped.length ? " · 검정값이나 면적이 없어 제외 " + q.skippedNames.map(esc).join("·") : "") +
       " · 성분량 " +
       formatKg(q.std.reduce((a, b) => a + b, 0)) +
       "kg → " +

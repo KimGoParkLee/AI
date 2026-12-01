@@ -5,6 +5,7 @@ export default defineConfig({
   testDir: "tests/stress",
   timeout: 180000,
   workers: 1,
+  forbidOnly: !!process.env.CI,
   reporter: "list",
   use: { baseURL: "http://127.0.0.1:" + port, locale: "ko-KR", timezoneId: "Asia/Seoul" },
   webServer: {

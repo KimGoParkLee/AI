@@ -288,7 +288,7 @@ test.describe("F20 이스케이프", () => {
     for (const view of ["orders", "paid", "progress", "applied"]) {
       await go(page, view);
       await openAllDetails(page);
-      await page.waitForTimeout(80);
+      await expect(visibleView(page, view)).toBeVisible();
     }
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
     await expect(page.locator("img[src=x]")).toHaveCount(0);
@@ -361,7 +361,7 @@ test.describe("F24 산정 근거", () => {
     await go(page, "prescription");
     await openAllDetails(page);
     const list = page.locator("[data-quote=farm] .source-list li");
-    expect(await list.count()).toBeGreaterThanOrEqual(4);
+    await expect(list).toHaveCount(4); // 상추 식 · 벼 식 · 범위 규칙 · 비료값
     const links = page.locator("[data-quote=farm] .source-list a");
     for (const a of await links.all()) {
       await expect(a).toHaveAttribute("target", "_blank");

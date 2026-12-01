@@ -8,8 +8,7 @@ export const REPORT = "작물: 상추\npH: 6.1\nEC: 1.5\n유기물: 53\n유효�
 
 export const test = base.extend({
   // Pretendard CDN은 빈 CSS로 가로채 외부망에 기대지 않는다. 쓰기 오류·콘솔 오류는 테스트 끝에 확인한다.
-  allowErrors: [false, { option: true }],
-  page: async ({ page, allowErrors }, use) => {
+  page: async ({ page }, use) => {
     const errors = [];
     page.errors = errors;
     page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
@@ -20,7 +19,7 @@ export const test = base.extend({
       route.fulfill({ status: 200, contentType: "text/css", body: "" }),
     );
     await use(page);
-    if (!allowErrors) expect(errors, "페이지 오류·콘솔 오류가 없어야 한다").toEqual([]);
+    expect(errors, "페이지 오류·콘솔 오류가 없어야 한다").toEqual([]);
   },
 });
 

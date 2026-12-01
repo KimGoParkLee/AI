@@ -1,4 +1,4 @@
-import { test, expect, seed, farmSeed, ONE_FARM, go, store, upload, doneCard, fillOrder, visibleView, requestSeed, DEMO_WARN, REPORT, LETTUCE_VALUES, M2, day } from "./helpers.mjs";
+import { test, expect, seed, farmSeed, ONE_FARM, go, store, upload, doneCard, fillOrder, visibleView, requestSeed, DEMO_WARN, REPORT, LETTUCE_VALUES, M2 } from "./helpers.mjs";
 
 const warn = (page, view) => visibleView(page, view).locator('[role="note"]', { hasText: DEMO_WARN });
 
@@ -140,8 +140,7 @@ test.describe("F05 데모와 내 농가", () => {
     page.on("dialog", (d) => { dialogs++; d.dismiss(); });
     await page.click("#add-parcel-card");
     await upload(page, "A", "b.txt", "면적: 300㎡\n" + REPORT);
-    await page.waitForTimeout(300);
-    expect(dialogs).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => dialogs).toBe(2); // 필지 추가 1회 + 파일 올리기 1회
     expect(await store(page, "earthmatch-my-parcels")).toEqual(mine);
     expect((await store(page, "earthmatch-report-v3-필지별")).A.ph).toBe(6.1);
     await expect(page.locator("#slots .pcard")).toHaveCount(3);
@@ -277,4 +276,3 @@ test.describe("F08 중복 제출", () => {
   });
 });
 
-void day;

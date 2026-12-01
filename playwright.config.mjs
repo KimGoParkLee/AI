@@ -6,9 +6,11 @@ export default defineConfig({
   timeout: 60000,
   expect: { timeout: 8000 },
   fullyParallel: true,
+  forbidOnly: !!process.env.CI, // test.only가 남은 채로 CI를 통과하지 못하게
+  failOnFlakyTests: !!process.env.CI, // 재시도로만 통과한 시험도 실패로 본다(retries는 원인 추적용)
   workers: process.env.CI ? 4 : 2, // 팬 없는 노트북이라 로컬은 2개만 쓴다.
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["list"], ["github"]] : "list",
+  reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never" }]] : "list",
   use: { baseURL: "http://127.0.0.1:" + port, locale: "ko-KR", timezoneId: "Asia/Seoul", trace: "retain-on-failure" },
   webServer: {
     command: "node tests/server.mjs",

@@ -159,7 +159,6 @@ test.describe("L10 읽은 값 위에 PDF·사진", () => {
     let dialogs = 0;
     page.once("dialog", (d) => { dialogs++; d.dismiss(); });
     await upload(page, "A", "x.pdf", "%PDF", "application/pdf");
-    await page.waitForTimeout(900);
     expect(dialogs).toBe(1);
     await expect(doneCard(page)).toContainText("real.txt");
     expect((await store(page, "earthmatch-report-v3-필지별")).A._demo).toBeUndefined();
@@ -190,7 +189,6 @@ test.describe("L11 모두 지운 뒤 다른 탭의 초안", () => {
       } else await page.evaluate(() => localStorage.removeItem("earthmatch-order-v1"));
       await expect(other.locator("#ord-name")).toHaveValue("");
       await expect(other.locator("#ord-agree")).not.toBeChecked();
-      await other.waitForTimeout(300);
       expect(await store(other, "earthmatch-order-v1")).toBeNull();
       await other.close();
     });

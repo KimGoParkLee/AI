@@ -1,4 +1,4 @@
-import { test, expect, seed, farmSeed, go, store, upload, doneCard, fillOrder, visibleView, requestSeed, dateSeedOrder, day, ONE_FARM, REPORT, M2 } from "./helpers.mjs";
+import { test, expect, seed, go, store, upload, doneCard, fillOrder, visibleView, day, ONE_FARM, REPORT, M2 } from "./helpers.mjs";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -113,4 +113,3 @@ test("신청 화면에서 이름·연락처가 비면 막는다", async ({ page 
   expect(await store(page, "earthmatch-requests-v3")).toBeNull();
 });
 
-void farmSeed; void requestSeed; void dateSeedOrder;

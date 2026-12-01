@@ -147,11 +147,16 @@ test("파서: 범위를 벗어난 값은 읽지 않는다", () => {
   assert.deepEqual(v, { _own: true, ec: 0, k: 100 });
 });
 
-test("파서: 첨부 원자료 첫 줄 배치(상추)", () => {
-  const text = "pH, OM, P, K, Ca, Mg 6.1 (6.5~7) 53 2.0 이하 53 (20~30) 1,217 (250~400) 2.87 (0.4~0.6) 5.7 (6~7) 3.1 (2~2.5)\n해설";
+test("파서: 첨부 원자료 첫 줄 배치(상추) — 일곱 값 전부", () => {
+  const text = "pH, OM, P, K, Ca, Mg 6.1 적정 1.51 2.0이하 53 과잉 1,217 과잉 2.87 과잉 5.7 부족 3.1 과잉\n뒤의 해설 줄은 읽지 않는다 6.9 7.7";
   const v = C.parseTextReport(text, "상추");
-  assert.ok(v._own);
-  assert.equal(v.ph, 6.1);
+  assert.deepEqual(v, { _own: true, ph: 6.1, ec: 1.51, om: 53, p: 1217, k: 2.87, ca: 5.7, mg: 3.1 });
+});
+
+test("파서: 원자료 첫 줄 배치는 상추일 때만", () => {
+  const text = "pH, OM, P, K, Ca, Mg 6.1 적정 1.51 2.0이하 53 과잉 1,217 과잉 2.87 과잉 5.7 부족 3.1 과잉";
+  assert.deepEqual(C.parseTextReport(text, "벼"), { _own: true });
+  assert.equal(C.parseTextReport(text, "상추").mg, 3.1);
 });
 
 test("면적 읽기: F01", () => {

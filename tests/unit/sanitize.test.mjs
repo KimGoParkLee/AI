@@ -12,7 +12,7 @@ test("F06 필지: null·중복 id·비정상 면적을 걸러 정상 항목만 �
     r,
   );
   assert.deepEqual(out, [{ id: "A", area: 5, crop: "상추" }, { id: "E", area: 3, crop: "상추" }]);
-  assert.ok(r.dropped >= 6);
+  assert.equal(r.dropped, 7); // null, 중복 A, 음수, 1e99, Z, AB, NaN
   assert.deepEqual(C.sanitizeParcels("x", rep()), []);
   assert.equal(C.sanitizeParcels(Array.from({ length: 10 }, (_, i) => ({ id: "ABCDEFGHIJ"[i], area: 1 })), rep()).length, 6);
 });

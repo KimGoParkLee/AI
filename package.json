@@ -4,10 +4,11 @@
   "description": "어스매치 정적 사이트의 테스트와 CI 설정 (런타임 의존성 없음)",
   "engines": { "node": ">=22" },
   "scripts": {
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 3",
     "test:unit": "node --test \"tests/unit/*.test.mjs\"",
     "test:e2e": "playwright test --project=chromium --project=firefox --project=webkit --project=mobile-chrome --project=mobile-safari",
     "test:stress": "playwright test --config=playwright.stress.config.mjs",
+    "test:mutation": "node tests/mutation/run.mjs",
     "test": "npm run lint && npm run test:unit && npm run test:e2e && npm run test:stress"
   },
   "devDependencies": {

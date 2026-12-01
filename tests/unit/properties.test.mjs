@@ -6,7 +6,8 @@ import fc from "fast-check";
 const C = createRequire(import.meta.url)("../../soil-prescription/site/earthmatch-core.js");
 const RUNS = { numRuns: 300 };
 const num = (max) => fc.double({ min: 0, max, noNaN: true });
-const lettuce = fc.record({ ph: fc.double({ min: 0.01, max: 14, noNaN: true }), ec: num(50), om: num(1000), p: fc.double({ min: 0.01, max: 10000, noNaN: true }), k: num(100), ca: num(200), mg: num(100) });
+// 상추 식은 유효인산 > 0 이고 칼슘+마그네슘 > 0 일 때만 계산한다. 생성기가 그 조건을 보장한다.
+const lettuce = fc.record({ ph: fc.double({ min: 0.01, max: 14, noNaN: true }), ec: num(50), om: num(1000), p: fc.double({ min: 0.01, max: 10000, noNaN: true }), k: num(100), ca: fc.double({ min: 0.01, max: 200, noNaN: true }), mg: num(100) });
 const rice = fc.record({ om: num(1000), p: num(10000), k: num(100), ph: fc.double({ min: 0.01, max: 14, noNaN: true }) });
 
 test("속성: 임의 텍스트를 파싱해도 예외가 없고 값은 범위 안", () => {
@@ -66,7 +67,7 @@ test("속성: 임의 구조의 저장값(객체 트리)에도 예외가 없다",
 test("속성: 처방은 유한하고 음수가 아니다", () => {
   const check = (crop, v) => {
     const plan = C.seasonalPlan({ area: 100 }, v, crop);
-    if (!plan) return;
+    assert.notEqual(plan, null, crop + " 입력이 모두 있고 유효하면 처방이 나온다: " + JSON.stringify(v));
     plan.rates.forEach((r) => assert.ok(Number.isFinite(r) && r >= 0, crop + " " + JSON.stringify(v)));
     assert.ok(Number.isFinite(plan.kg) && plan.kg >= 0);
   };
@@ -96,7 +97,7 @@ test("속성: 인산이 늘면 처방 인산은 줄거나 같다(단조성)", ()
     fc.property(rice, fc.double({ min: 0, max: 5000, noNaN: true }), fc.double({ min: 0, max: 5000, noNaN: true }), (v, p, d) => {
       const a = C.soilRecommendation("고구마", { ...v, p });
       const b = C.soilRecommendation("고구마", { ...v, p: p + d });
-      assert.ok(b.rates[1] <= a.rates[1] + 1e-9 || p < 250 || p + d <= 350);
+      assert.ok(b.rates[1] <= a.rates[1] + 1e-9, "고구마 인산은 늘어도 처방이 늘지 않는다");
     }),
     RUNS,
   );
@@ -191,4 +192,32 @@ test("ReDoS: 악의적 1MB 입력도 시간 안에 끝난다", () => {
     const ms = performance.now() - t0;
     assert.ok(ms < 3000, name + " " + Math.round(ms) + "ms");
   }
+});
+
+test("속성: 필수 값이 하나라도 없으면 처방은 null이다", () => {
+  const keys = ["ph", "ec", "om", "p", "k", "ca", "mg"];
+  fc.assert(
+    fc.property(lettuce, fc.constantFrom(...keys), (v, missing) => {
+      const w = { ...v };
+      delete w[missing];
+      assert.equal(C.soilRecommendation("상추", w), null);
+      assert.equal(C.seasonalPlan({ area: 100 }, w, "상추"), null);
+    }),
+    RUNS,
+  );
+  fc.assert(
+    fc.property(rice, fc.constantFrom("om", "p", "k"), (v, missing) => {
+      const w = { ...v };
+      delete w[missing];
+      assert.equal(C.soilRecommendation("벼", w), null);
+    }),
+    RUNS,
+  );
+  fc.assert(
+    fc.property(lettuce, (v) => {
+      assert.equal(C.soilRecommendation("상추", { ...v, ca: 0, mg: 0 }), null);
+      assert.equal(C.soilRecommendation("상추", { ...v, p: 0 }), null);
+    }),
+    RUNS,
+  );
 });

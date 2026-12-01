@@ -5,7 +5,8 @@ const base = {
   "use-isnan": "error", "valid-typeof": "error", "no-cond-assign": "error", "no-fallthrough": "error", "no-sparse-arrays": "error",
   "no-dupe-else-if": "error", "no-duplicate-case": "error", "no-empty-pattern": "error", "no-ex-assign": "error",
   "no-global-assign": "error", "no-inner-declarations": "error", "no-irregular-whitespace": "error",
-  "no-unsafe-finally": "error", "no-useless-escape": "warn", "getter-return": "error", "constructor-super": "error",
+  "no-unsafe-finally": "error", "no-eval": "error", "no-implied-eval": "error", "no-new-func": "error", "no-script-url": "error",
+  "no-throw-literal": "error", "no-extend-native": "error", "no-useless-escape": "warn", "getter-return": "error", "constructor-super": "error",
 };
 
 const browser = Object.fromEntries(
