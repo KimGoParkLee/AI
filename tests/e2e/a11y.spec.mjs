@@ -67,3 +67,18 @@ test("a11y: 저장 실패 배너", async ({ page }) => {
   await expect(page.locator("[data-storage-banner]")).toBeVisible();
   await check(page, "배너");
 });
+
+test("a11y: 신청 수정 폼과 입력 오류 안내", async ({ page }) => {
+  await seed(page, rich());
+  await go(page, "progress");
+  await page.locator('.req-card[data-no="EM-R-20261201-1111"] [data-edit-req]').click();
+  await page.locator("[data-edit-phone]").fill("12");
+  await page.locator("[data-save-edit]").click();
+  await check(page, "신청 수정");
+  await go(page, "agency");
+  await page.fill("#area-A", "-3");
+  await check(page, "면적 오류 안내");
+  await go(page, "result");
+  await page.locator('input[data-p="A"][data-k="ph"]').fill("99");
+  await check(page, "검정값 오류 안내");
+});

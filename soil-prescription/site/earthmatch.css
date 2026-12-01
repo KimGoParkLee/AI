@@ -3202,3 +3202,8 @@ footer .btn {
 .order-table .mix-tag.same {
   color: #03210d;
 }
+.stepper a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+}
