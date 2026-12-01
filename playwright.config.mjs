@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// 러너가 UTC여도 기대 날짜를 브라우저(Asia/Seoul)와 같은 시간대로 계산한다.
+process.env.TZ = "Asia/Seoul";
+
 const port = Number(process.env.PORT || 4173);
 export default defineConfig({
   testDir: "tests/e2e",

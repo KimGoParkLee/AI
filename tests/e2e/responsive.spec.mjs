@@ -25,3 +25,15 @@ for (const width of [320, 375, 768, 1440]) {
     }
   });
 }
+
+// 대체 글꼴(Pretendard를 못 받은 기기)은 글자 폭이 더 넓다. CI의 Linux WebKit에서 실제로 넘쳤다.
+test("N07 글자 폭이 넓어져도 320px 처방 화면이 넘치지 않는다", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await go(page, "upload");
+  await page.click("#load-sample");
+  await go(page, "prescription");
+  await openAllDetails(page);
+  await page.evaluate(() => (document.body.style.letterSpacing = "3px"));
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(over).toBeLessThanOrEqual(0);
+});

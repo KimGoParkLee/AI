@@ -8,11 +8,13 @@ export const REPORT = "작물: 상추\npH: 6.1\nEC: 1.5\n유기물: 53\n유효�
 
 export const test = base.extend({
   // Pretendard CDN은 빈 CSS로 가로채 외부망에 기대지 않는다. 쓰기 오류·콘솔 오류는 테스트 끝에 확인한다.
-  page: async ({ page }, use) => {
+  page: async ({ page, browserName }, use) => {
     const errors = [];
     page.errors = errors;
     page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
     page.on("console", (m) => {
+      // Firefox는 화면을 옮기며 끊긴 큰 배경 이미지를 이렇게 남긴다. 이미지 파일에 한해서만 뺀다.
+      if (browserName === "firefox" && /^\[JavaScript Error: "Image corrupt or truncated\." \{file: "[^"]*\/images\/(?:hero|field|soil|crop)\.jpg"/.test(m.text())) return;
       if (m.type() === "error") errors.push("console: " + m.text());
     });
     await page.route("**/cdn.jsdelivr.net/**", (route) =>

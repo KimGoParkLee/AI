@@ -458,7 +458,7 @@ sub {
 }
 @media (max-width: 760px) {
   .cmp-row {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
   }
   .cmp-bars {
     grid-column: 1 / -1;
@@ -471,6 +471,12 @@ sub {
   .cmp-diff {
     order: 4;
     text-align: left;
+  }
+  /* 대체 글꼴은 글자 폭이 넓다. 좁은 화면에서는 줄을 바꿔 넘치지 않게 한다. */
+  .cmp-kg,
+  .cmp-diff,
+  .cmp-won {
+    white-space: normal;
   }
   .cmp-won {
     order: 5;
@@ -3277,6 +3283,17 @@ footer .btn {
   .order-table .mix li {
     justify-content: flex-end;
     flex-wrap: wrap;
+    white-space: normal;
+  }
+}
+/* 좁은 화면 + 대체 글꼴: 긴 산정식과 머리글 버튼이 화면을 밀어내지 않게 한다. */
+@media (max-width: 640px) {
+  .quote-sheet li {
+    overflow-wrap: anywhere;
+  }
+  .site-header .nav-actions,
+  .site-header .header-action {
+    min-width: 0;
     white-space: normal;
   }
 }
