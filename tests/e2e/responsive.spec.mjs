@@ -33,7 +33,7 @@ test("N07 글자 폭이 넓어져도 320px 처방 화면이 넘치지 않는다"
   await page.click("#load-sample");
   await go(page, "prescription");
   await openAllDetails(page);
-  await page.evaluate(() => (document.body.style.letterSpacing = "3px"));
+  await page.evaluate(() => (document.body.style.letterSpacing = "7px"));
   const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(over).toBeLessThanOrEqual(0);
 });

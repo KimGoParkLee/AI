@@ -3291,6 +3291,9 @@ footer .btn {
   .quote-sheet li {
     overflow-wrap: anywhere;
   }
+  .cost-line > div:first-child {
+    flex-wrap: wrap;
+  }
   .site-header .nav-actions,
   .site-header .header-action {
     min-width: 0;
