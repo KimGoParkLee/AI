@@ -40,15 +40,15 @@
         <ol class="stepper" id="stepper" aria-label="진행 단계">
           <li data-step="upload">
             <span class="num">1</span
-            ><a href="#upload">검정서<span class="label-long"> 올리기</span></a>
+            ><a href="#upload">검정서<span class="label-long">&nbsp;올리기</span></a>
           </li>
           <li data-step="result">
             <span class="num">2</span
-            ><a href="#result">분석<span class="label-long"> 결과</span></a>
+            ><a href="#result">분석<span class="label-long">&nbsp;결과</span></a>
           </li>
           <li data-step="prescription">
             <span class="num">3</span
-            ><a href="#prescription"><span class="label-long">필지별 </span>처방</a>
+            ><a href="#prescription"><span class="label-long">필지별&nbsp;</span>처방</a>
           </li>
           <li data-step="order">
             <span class="num">4</span><a href="#order">주문서</a>
@@ -65,7 +65,55 @@
           <h1 id="vision-hero-title">
             한 작기 비료값, <span><mark>115만 원</mark> 차이</span>
           </h1>
-          <a class="vision-button" href="#upload">검정서로 비료값 계산하기</a>
+          <p class="vision-hero-note">
+            상추 6,600평 농가 검정 결과 기준 · 표준시비량 대비 · 농협 비료 판매가
+          </p>
+          <div class="hero-ctas">
+            <a class="vision-button" href="#simulate">우리 밭 절감액 보기</a>
+            <a class="vision-ghost" href="#upload">검정서로 바로 계산하기</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="sim" id="simulate" aria-labelledby="sim-title">
+        <div class="sim-inner">
+          <div class="sim-head">
+            <p class="eyebrow">절감 시뮬레이터</p>
+            <h2 id="sim-title">우리 밭이면 얼마나 아낄까요?</h2>
+          </div>
+          <div class="sim-controls">
+            <div class="field">
+              <span>작물</span>
+              <div class="crop-pick" role="group" aria-label="작물" id="sim-crop">
+                <button type="button" data-sim-crop="상추" aria-pressed="true">상추</button
+                ><button type="button" data-sim-crop="벼" aria-pressed="false">벼</button
+                ><button type="button" data-sim-crop="고구마" aria-pressed="false">고구마</button>
+              </div>
+            </div>
+            <label class="field sim-area" for="sim-area"
+              ><span>면적 <output id="sim-area-out" for="sim-area"></output></span
+              ><input id="sim-area" type="range" min="300" max="10000" step="100" value="6600"
+            /></label>
+          </div>
+          <div class="sim-result" aria-live="polite">
+            <div class="sim-big">
+              <span id="sim-label">한 작기 비료값</span>
+              <strong id="sim-amount">0원</strong>
+              <small id="sim-sub"></small>
+            </div>
+            <div class="sim-bars" id="sim-bars"></div>
+            <div class="sim-bags">
+              <div class="bag-grid" id="sim-bags" aria-hidden="true"></div>
+              <p id="sim-bag-text"></p>
+            </div>
+          </div>
+          <div class="sim-foot">
+            <a class="vision-button" id="sim-cta" href="#upload">내 농가도 알아보기 →</a>
+            <p class="fine">
+              작물별 예시 농가의 검정 결과를 1,000㎡당으로 환산해 면적을 곱한 추정치입니다. 농협
+              비료 판매가 기준.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -160,63 +208,24 @@
     <main class="view app" data-view="upload" hidden>
       <div class="wrap">
         <div class="view-head">
-          <p class="eyebrow">토양검정</p>
           <h1>토양검정서 올리기</h1>
           <p class="lead">
-            필지별 면적을 적고 검정서를 올려 주세요. 텍스트 파일에서는 측정값을 읽어옵니다. 사진이나
-            PDF를 올렸다면 검정값을 직접 입력해 주세요.
+            필지마다 면적과 작물을 정하고 토양검정서 파일을 올려 주세요. PDF, 사진, 텍스트 파일을
+            올릴 수 있습니다.
           </p>
         </div>
 
-        <div id="upload-editor">
-          <section class="farm-edit" aria-labelledby="farm-edit-title">
-            <div class="farm-edit-head">
-              <h2 id="farm-edit-title">농가 정보</h2>
-              <button class="btn btn-text btn-sm" type="button" id="reset-farm">
-                농가 정보 초기화
-              </button>
-            </div>
-            <fieldset class="crop-choices">
-              <legend>작물</legend>
-              <label><input type="radio" name="crop" value="고구마" /><span>고구마</span></label
-              ><label><input type="radio" name="crop" value="상추" /><span>상추</span></label
-              ><label><input type="radio" name="crop" value="벼" /><span>벼</span></label>
-            </fieldset>
-            <div class="crop-ranges" id="crop-ranges" aria-live="polite"></div>
-            <div class="field">
-              <span>필지별 재배면적</span>
-              <div class="parcel-list" id="parcel-list"></div>
-            </div>
-            <p class="crop-note" id="crop-note" hidden>
-              검정값(유기물·유효인산·칼륨 등)으로 추천량을 계산합니다. 검정서에 질소·인산·칼리
-              추천량이 적혀 있으면 그 값을 입력해 주세요. 입력한 추천량을 우선 적용합니다.
-            </p>
-          </section>
-        </div>
-        <div class="slots" id="slots"></div>
+        <div class="pcards" id="slots"></div>
         <div class="sample-actions">
+          <button class="btn btn-ghost btn-sm" type="button" id="add-parcel-card">
+            + 필지 추가
+          </button>
           <button class="btn btn-ghost btn-sm" type="button" id="load-sample">데모</button>
+          <button class="btn btn-text btn-sm" type="button" id="reset-upload">처음부터 다시</button>
           <a class="btn btn-text btn-sm" id="sample-result" href="#result" hidden>
-            입력한 값으로 분석 보기 →
+            올린 검정서로 분석 보기 →
           </a>
-          <a class="btn btn-text btn-sm" href="#agency">검정 대리 신청서 작성 →</a>
-        </div>
-
-        <div class="report flat inputs-card" id="inputs-card" hidden>
-          <div class="report-head">
-            <strong>필지별 입력값</strong>
-            <button class="btn btn-text btn-sm" type="button" id="reset-values">
-              입력값 초기화
-            </button>
-          </div>
-          <div id="season-inputs" class="season-only"></div>
-          <div class="table-scroll garlic-only">
-            <table>
-              <thead data-render="thead"></thead>
-              <tbody id="inputs-body"></tbody>
-            </table>
-          </div>
-          <p class="report-foot">수정한 값은 분석과 견적에 바로 반영됩니다.</p>
+          <a class="btn btn-text btn-sm" href="#agency">검정서가 없다면 대리 신청 →</a>
         </div>
 
         <div class="actions">
@@ -240,6 +249,23 @@
         </div>
 
         <div class="season-only" id="season-results"></div>
+
+        <details class="report flat inputs-card" id="inputs-card" hidden>
+          <summary>검정 수치 확인·고치기</summary>
+          <div class="report-head">
+            <span class="muted">검정서에서 읽은 값입니다. 고치면 분석과 처방에 바로 반영됩니다.</span>
+            <button class="btn btn-text btn-sm" type="button" id="reset-values">
+              입력값 초기화
+            </button>
+          </div>
+          <div id="season-inputs" class="season-only"></div>
+          <div class="table-scroll garlic-only">
+            <table>
+              <thead data-render="thead"></thead>
+              <tbody id="inputs-body"></tbody>
+            </table>
+          </div>
+        </details>
         <div class="sum-cards garlic-only" data-render="summary"></div>
 
         <div class="sub-head garlic-only">
@@ -404,6 +430,21 @@
       </div>
     </main>
 
+    <!-- ===== Order history ===== -->
+    <main class="view app" data-view="orders" hidden>
+      <div class="wrap">
+        <div class="view-head">
+          <h1>주문 내역</h1>
+          <p class="lead">이 기기에서 결제한 맞춤 비료 주문입니다. 주문을 누르면 필지별 포대와 받는 곳을 볼 수 있습니다.</p>
+        </div>
+        <div data-render="orders"></div>
+        <div class="actions">
+          <a class="btn btn-text" href="#top">← 처음으로</a>
+          <a class="btn btn-primary" href="#upload">새로 처방받기</a>
+        </div>
+      </div>
+    </main>
+
     <!-- ===== 5. Payment complete ===== -->
     <main class="view app" data-view="paid" hidden>
       <div class="wrap">
@@ -439,7 +480,20 @@
           <label class="field">시·도<select id="province"></select></label>
           <label class="field">시·군·구<select id="farm-place"></select></label>
         </div>
-        <div id="agency-editor"></div>
+        <div id="agency-editor">
+          <section class="farm-edit" aria-labelledby="farm-edit-title">
+            <div class="farm-edit-head">
+              <h2 id="farm-edit-title">필지 정보</h2>
+              <button class="btn btn-text btn-sm" type="button" id="reset-farm">
+                필지 정보 초기화
+              </button>
+            </div>
+            <div class="field">
+              <span>필지별 면적과 작물</span>
+              <div class="parcel-list" id="parcel-list"></div>
+            </div>
+          </section>
+        </div>
         <section class="agency-note">
           <h2>신청 내용 확인</h2>
           <div data-render="agency-review"></div>
