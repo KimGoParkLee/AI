@@ -30,8 +30,13 @@
           ><span>어스매치</span></a
         >
         <nav aria-label="주 메뉴">
-          <a href="#how">이용 방법</a><a href="#orders">주문 내역</a
-          ><a class="header-action" href="#agency">추천 받기</a>
+          <span class="nav-links"
+            ><a class="nav-how" href="#how">이용 방법</a><a href="#progress">신청 내역</a
+            ><a href="#orders">주문 내역</a></span
+          ><span class="nav-actions"
+            ><a class="header-action ghost" href="#agency">무료 대리검정 신청</a
+            ><a class="header-action" href="#upload">추천 받기</a></span
+          >
         </nav>
       </div>
     </header>
@@ -77,7 +82,7 @@
             <li>
               <b>1</b>
               <h3>무료 대리검정 신청</h3>
-              <p>필지와 작물만 적어 주세요. 흙 담을 봉투를 보내 드리고, 농업기술센터 검정을 대신 맡깁니다.</p>
+              <p>필지와 작물만 적어 주세요. 저희가 밭에 가서 흙을 떠 농업기술센터 검정을 대신 맡깁니다.</p>
             </li>
             <li>
               <b>2</b>
@@ -97,16 +102,6 @@
         <div class="wrap">
           <h2 id="example-title">예시 · 상추 6,600평 농가</h2>
           <div class="example-figures" data-render="landing-example"></div>
-        </div>
-      </section>
-
-      <section class="plain-band closing-band" aria-labelledby="closing-title">
-        <div class="wrap">
-          <h2 id="closing-title">흙만 보내 주세요. 검정은 무료로 대신 받아 드립니다.</h2>
-          <div class="hero-ctas left">
-            <a class="btn btn-primary btn-lg" href="#agency">무료 대리검정 신청</a>
-            <a class="btn btn-ghost btn-lg" href="#upload">이미 검정서가 있어요</a>
-          </div>
         </div>
       </section>
     </main>
@@ -214,19 +209,12 @@
       <div class="wrap">
         <div class="view-head">
           <h1>필지별 비료 처방</h1>
-          <p class="lead">
-            검정값으로 필지마다 질소·인산·칼리를 몇 kg 줄지 계산했습니다. 표준시비량보다 줄일 성분과
-            더 줄 성분을 확인하세요.
-          </p>
+          <p class="lead">필지마다 어떤 비료를 줄이고 늘릴지 알려 드립니다.</p>
         </div>
 
         <section class="rx-hero" data-render="rx-hero" aria-live="polite"></section>
         <section class="season-only">
           <div class="rx-grid rx-cards" id="season-plans"></div>
-          <p class="fine">
-            단위는 1,000㎡당 성분량(kg)입니다. ▼는 표준시비량보다 적게, ▲는 더 많이 주는 성분입니다.
-            맞춤 비료 무게는 질소·인산·칼리 함량 합계 40%로 환산했습니다.
-          </p>
         </section>
         <div data-quote="farm"></div>
         <div class="rx-grid garlic-only" data-render="rx-full"></div>
@@ -347,7 +335,6 @@
         <div data-render="orders"></div>
         <div class="actions">
           <a class="btn btn-text" href="#top">← 처음으로</a>
-          <a class="btn btn-primary" href="#upload">새로 처방받기</a>
         </div>
       </div>
     </main>
@@ -364,9 +351,13 @@
         <div class="view-head">
           <h1>무료 대리검정 신청</h1>
           <p class="lead">
-            필지와 작물만 적어 주세요. 흙 담을 봉투를 보내 드리고, 농업기술센터 토양검정을 무료로
-            대신 받아 처방서를 전해 드립니다.
+            필지와 작물만 적어 주세요. 전화로 날을 정해 저희가 밭에 가서 흙을 떠 오고, 농업기술센터
+            토양검정을 무료로 대신 받아 처방서를 전해 드립니다.
           </p>
+        </div>
+        <div class="skip-box">
+          <p><b>이미 토양검정서가 있으신가요?</b> 신청하지 않고 바로 추천을 받을 수 있습니다.</p>
+          <a class="btn btn-primary btn-lg" href="#upload">검정서 있어요 · 바로 추천 받기 →</a>
         </div>
         <div class="farm-fields">
           <label class="field">시·도<select id="province"></select></label>
@@ -402,15 +393,20 @@
             </button>
           </div>
         </div>
-        <p><a href="#progress" id="last-request" hidden>신청한 대리검정 진행 상황 보기 →</a></p>
+        <p><a href="#progress" id="last-request" hidden>신청 내역 보기 →</a></p>
       </div>
     </main>
+    <!-- ===== 신청 완료 ===== -->
+    <main class="view app" data-view="applied" hidden>
+      <div class="wrap" id="applied"></div>
+    </main>
+    <!-- ===== 신청 내역 ===== -->
     <main class="view app" data-view="progress" hidden>
       <div class="wrap">
-        <label id="request-picker" hidden
-          >신청 건 선택
-          <select id="request-list"></select
-        ></label>
+        <div class="view-head">
+          <h1>신청 내역</h1>
+          <p class="lead">무료 대리검정을 신청한 내역과 지금 어디까지 왔는지 보여 드립니다.</p>
+        </div>
         <div id="receipt"></div>
       </div>
     </main>

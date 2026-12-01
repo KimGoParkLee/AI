@@ -2600,3 +2600,519 @@ select {
     font-size: 13px;
   }
 }
+
+/* ===== 어르신용: 큰 글씨, 그래프, 극단적인 색 ===== */
+:root {
+  --hot: #ff3b3b; /* 많아요 · 늘리세요 반대 */
+  --good: #1fd65f; /* 알맞아요 */
+  --cold: #2f8bff; /* 부족해요 */
+}
+.big-line {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.senior-card {
+  border: 2px solid var(--line);
+  border-radius: 20px;
+  padding: clamp(20px, 3vw, 32px);
+  margin-block: 0 24px;
+  background: var(--surface);
+}
+.big-title {
+  font-size: clamp(28px, 4vw, 38px);
+  font-weight: 800;
+  margin: 0 0 16px;
+  line-height: 1.2;
+}
+.big-title small {
+  font-size: 0.6em;
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: 6px;
+}
+.says {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+.say {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  padding: 10px 16px;
+  border-radius: 12px;
+  color: #fff;
+}
+.say b {
+  margin-right: 8px;
+}
+.say.over {
+  background: var(--hot);
+}
+.say.low {
+  background: var(--cold);
+}
+.say.ok {
+  background: transparent;
+  color: var(--good);
+  border: 2px solid var(--good);
+}
+.gauges {
+  display: grid;
+  gap: 18px;
+}
+.gauge {
+  display: grid;
+  grid-template-columns: 9.5em 1fr 5.5em;
+  align-items: center;
+  gap: 16px;
+}
+.gauge .g-name {
+  font-size: 21px;
+  font-weight: 800;
+  display: grid;
+  color: var(--ink);
+}
+.g-name small {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.g-bar {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  height: 44px;
+  border-radius: 10px;
+  overflow: visible;
+}
+.g-bar .z {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffffcc;
+}
+.g-bar .z.low {
+  background: color-mix(in srgb, var(--cold) 35%, #000);
+  border-radius: 10px 0 0 10px;
+}
+.g-bar .z.ok {
+  background: color-mix(in srgb, var(--good) 30%, #000);
+}
+.g-bar .z.over {
+  background: color-mix(in srgb, var(--hot) 35%, #000);
+  border-radius: 0 10px 10px 0;
+}
+.gauge.low .z.low {
+  background: var(--cold);
+  color: #fff;
+}
+.gauge.ok .z.ok {
+  background: var(--good);
+  color: #04210e;
+}
+.gauge.over .z.over {
+  background: var(--hot);
+  color: #fff;
+}
+.g-pin {
+  position: absolute;
+  top: -8px;
+  bottom: -8px;
+  width: 8px;
+  margin-left: -4px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 3px #000;
+}
+.g-word {
+  font-size: 22px;
+  font-weight: 900;
+  text-align: center;
+  padding: 6px 0;
+  border-radius: 10px;
+}
+.gauge.over .g-word {
+  color: var(--hot);
+}
+.gauge.low .g-word {
+  color: var(--cold);
+}
+.gauge.ok .g-word {
+  color: var(--good);
+}
+@media (max-width: 640px) {
+  .gauge {
+    grid-template-columns: 1fr auto;
+    gap: 8px 12px;
+  }
+  .g-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .g-word {
+    grid-row: 1;
+    grid-column: 2;
+    padding: 0;
+  }
+  .say {
+    font-size: 20px;
+  }
+}
+
+/* 처방 카드: 줄이세요 / 늘리세요 */
+.rx-grid.rx-cards {
+  display: block;
+}
+.dos {
+  display: grid;
+  gap: 12px;
+}
+.do {
+  display: grid;
+  grid-template-columns: 4.5em 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  font-size: 22px;
+}
+.do-name {
+  font-weight: 800;
+}
+.do-say {
+  font-weight: 900;
+  font-size: 26px;
+}
+.do small {
+  font-size: 15px;
+  color: inherit;
+  opacity: 0.85;
+}
+.do.down {
+  background: var(--cold);
+  color: #fff;
+}
+.do.up {
+  background: var(--hot);
+  color: #fff;
+}
+.do.same {
+  background: var(--good);
+  color: #04210e;
+}
+.bags-line {
+  margin: 18px 0 0;
+  font-size: 21px;
+}
+.bags-line b {
+  font-size: 1.15em;
+}
+@media (max-width: 640px) {
+  .do {
+    grid-template-columns: 1fr auto;
+  }
+  .do small {
+    grid-column: 1 / -1;
+  }
+  .do-say {
+    font-size: 23px;
+  }
+}
+
+/* 처방 요약: 아끼는 돈 + 막대 두 개 */
+.rx-hero,
+section.rx-hero {
+  display: block;
+  margin-bottom: 28px;
+}
+.save-big {
+  border-radius: 20px;
+  padding: clamp(20px, 3vw, 32px);
+  background: var(--good);
+  color: #04210e;
+}
+.save-big.up {
+  background: var(--hot);
+  color: #fff;
+}
+.save-big p {
+  margin: 0 0 4px;
+  font-size: 21px;
+  font-weight: 700;
+}
+.save-big strong {
+  display: block;
+  font-size: clamp(34px, 6vw, 54px);
+  font-weight: 900;
+  line-height: 1.15;
+}
+.two-bars {
+  margin-top: 20px;
+  display: grid;
+  gap: 12px;
+}
+.tb-row {
+  display: grid;
+  grid-template-columns: 7em 1fr;
+  align-items: center;
+  gap: 14px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.tb-bar {
+  height: 40px;
+  background: #ffffff10;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.tb-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 10px;
+}
+.tb-bar i.std {
+  background: #8a918c;
+}
+.tb-bar i.rec.down {
+  background: var(--good);
+}
+.tb-bar i.rec.up {
+  background: var(--hot);
+}
+.tb-say {
+  margin: 4px 0 0;
+  font-size: 24px;
+  font-weight: 800;
+}
+.tb-say.down b {
+  color: var(--good);
+}
+.tb-say.up b {
+  color: var(--hot);
+}
+details.quote-sheet.more > summary {
+  font-size: 18px;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+/* 업로드 카드: 처방서에서 읽은 작물·면적 */
+.pcard-read {
+  margin: 14px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.pcard-read small {
+  font-size: 16px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.pcard-read span {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--good) 22%, transparent);
+  color: var(--good);
+}
+.pcard-read.wait {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* 대리검정 신청: 검정서가 이미 있으면 건너뛰기 */
+.skip-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: 20px 24px;
+  margin-bottom: 32px;
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.skip-box p {
+  margin: 0;
+  font-size: 19px;
+}
+.skip-box b {
+  display: block;
+  font-size: 22px;
+  color: var(--ink);
+}
+
+/* 신청 완료 · 신청 내역 */
+.contact-box {
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 22px;
+  margin-block: 20px;
+}
+.contact-box h3 {
+  margin: 0 0 10px;
+  font-size: 21px;
+}
+.contact-box ul,
+.contact-box ol {
+  margin: 0;
+  padding-left: 1.3em;
+  display: grid;
+  gap: 8px;
+  font-size: 19px;
+}
+.contact-box li.past {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.contact-box li.next {
+  color: var(--ink);
+  font-weight: 700;
+}
+.contact-box li.next b {
+  color: var(--good);
+}
+.contact-box p {
+  margin: 12px 0 0;
+  font-size: 18px;
+}
+.contact-box.big {
+  border-color: var(--good);
+}
+.contact-box.big ol {
+  font-size: 21px;
+}
+.req-list {
+  display: grid;
+  gap: 24px;
+}
+.req-card {
+  border: 2px solid var(--line);
+  border-radius: 20px;
+  padding: clamp(18px, 3vw, 28px);
+  background: var(--surface);
+}
+.req-card.arrived {
+  border-color: var(--good);
+}
+.req-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.req-date {
+  font-size: 18px;
+  color: var(--muted);
+}
+.req-state {
+  font-size: 20px;
+  font-weight: 800;
+  padding: 6px 16px;
+  border-radius: 30px;
+  background: #ffcc00;
+  color: #1a1400;
+}
+.req-state.done {
+  background: var(--good);
+  color: #04210e;
+}
+.req-now {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 14px 0 6px;
+}
+.req-more summary {
+  cursor: pointer;
+  font-size: 17px;
+  color: var(--muted);
+}
+.req-actions {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* 헤더: 링크 + 버튼 두 개 */
+.site-header nav {
+  gap: 20px;
+}
+.nav-links,
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.nav-actions {
+  gap: 10px;
+}
+.site-header .header-action.ghost {
+  background: transparent;
+  color: var(--ink);
+  border: 2px solid var(--accent);
+  box-shadow: none;
+}
+.site-header .header-action.ghost:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+@media (max-width: 900px) {
+  .nav-how {
+    display: none !important;
+  }
+}
+@media (max-width: 700px) {
+  .site-header {
+    height: auto;
+  }
+  .site-header .wrap {
+    flex-wrap: wrap;
+    padding-block: 8px;
+    row-gap: 6px;
+  }
+  .site-header nav {
+    display: contents;
+  }
+  .nav-links {
+    gap: 14px;
+    font-size: 16px;
+  }
+  .nav-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .nav-actions .header-action {
+    justify-content: center;
+    font-size: 16px;
+    padding: 0 8px;
+  }
+}
+/* 폰: 단계 표시가 옆으로 넘치지 않게 두 줄로 */
+@media (max-width: 700px) {
+  .stepper {
+    flex-wrap: wrap;
+    gap: 2px 16px;
+    padding-block: 6px;
+  }
+  .stepper a {
+    min-height: 36px;
+  }
+}
+@media (max-width: 640px) {
+  .tb-row {
+    grid-template-columns: 5.2em 1fr;
+    font-size: 18px;
+  }
+}
