@@ -1842,6 +1842,30 @@
       "</b> 씁니다</p></div>"
     );
   }
+  // 주문 표: 성분마다 몇 kg이 들어가는지, 보통 주는 양보다 줄었는지 늘었는지.
+  const MIX_NAMES = ["질소", "인산", "칼리"];
+  function mixList(rec, std) {
+    return (
+      '<ul class="mix">' +
+      MIX_NAMES.map((name, i) => {
+        const r = std[i] ? rec[i] / std[i] : 1;
+        const dir = r < 0.95 ? "down" : r > 1.05 ? "up" : "same";
+        const tag = dir === "down" ? "▼ 줄임" : dir === "up" ? "▲ 늘림" : "● 그대로";
+        return (
+          "<li><span class=\"mix-name\">" +
+          name +
+          "</span> <b>" +
+          formatKg(rec[i]) +
+          'kg</b> <span class="mix-tag ' +
+          dir +
+          '">' +
+          tag +
+          "</span></li>"
+        );
+      }).join("") +
+      "</ul>"
+    );
+  }
   function renderOrderItems() {
     const q = quote("farm");
     if (!q)
@@ -1856,8 +1880,11 @@
           " · " +
           fmt(sqm(r), 0) +
           "㎡</span></th><td>" +
-          formatKg(r.plan.nutrients) +
-          "kg</td><td>" +
+          mixList(
+            r.plan.rates.map((x) => (x * sqm(r)) / 1000),
+            STANDARD[r.crop].rates.map((x) => (x * sqm(r)) / 1000),
+          ) +
+          "</td><td>" +
           r.bags +
           '포 <span class="unit">(' +
           formatKg(r.kg) +
@@ -1867,11 +1894,11 @@
       )
       .join("");
     return (
-      '<div class="table-scroll"><table class="order-table"><thead><tr><th>필지</th><th>처방 성분량</th><th>맞춤 비료 10kg</th><th>금액</th></tr></thead><tbody>' +
+      '<div class="table-scroll"><table class="order-table"><thead><tr><th>필지</th><th>들어가는 성분</th><th>맞춤 비료 10kg</th><th>금액</th></tr></thead><tbody>' +
       rows +
       '</tbody><tfoot><tr><th scope="row">합계</th><td>' +
-      formatKg(sum(q.rec)) +
-      "kg</td><td>" +
+      mixList(q.rec, q.std) +
+      "</td><td>" +
       q.bags +
       "포</td><td>" +
       money(q.newTotal) +

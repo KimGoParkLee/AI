@@ -3116,3 +3116,12 @@ details.quote-sheet.more > summary {
     font-size: 18px;
   }
 }
+
+/* 주문 표: 성분별 양과 늘림/줄임 */
+.order-table .mix { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.order-table .mix li { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.order-table .mix-name { min-width: 2.6em; color: var(--ink); }
+.order-table .mix-tag { font-size: 0.85em; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+.order-table .mix-tag.down { color: #fff; background: var(--cold); }
+.order-table .mix-tag.up { color: #fff; background: var(--hot); }
+.order-table .mix-tag.same { color: #062; background: var(--good); }
