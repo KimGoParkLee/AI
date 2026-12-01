@@ -347,7 +347,8 @@
       "부안군",
     ],
   };
-  var crops = ["오이", "배추", "마늘", "양파", "토마토", "고추", "상추"];
+  // 적정 범위 자료가 있는 세 작물만 고를 수 있다. 작물마다 판정 기준이 다르다(measurements).
+  var crops = ["고구마", "상추", "벼"];
   // The attachment contains two summaries and one full open-field lettuce report.
   const CASE_MODE = "수원 농가 사례";
   const M2_PER_PYEONG = 400 / 121;
@@ -429,30 +430,112 @@
   function caseCrop(id, target = FARM.crop) {
     return target === CASE_MODE ? CASES[id]?.crop || "추가 필지" : target;
   }
+
+  /* ---------- 근거 자료 (화면의 '산정 근거'에 그대로 나온다) ---------- */
+  // 표준시비량, 작기당 성분량 kg/10a (N, P₂O₅, K₂O).
+  const STANDARD = {
+    상추: { rates: [20, 5.9, 12.8], source: "노지 상추 표준시비량(농사로)" },
+    벼: { rates: [9, 4.5, 5.7], source: "벼 보통답 표준시비량(농촌진흥청)" },
+    고구마: { rates: [5.5, 6.3, 15.6], source: "고구마 표준시비량(국립식량과학원 시험 기준)" },
+  };
+  const MIN_RATE = 3; // 인산·칼리 계산값이 0 이하이거나 매우 낮으면 최소 3kg/10a(강원도농업기술원 검정시비량 표 13).
+  const RICE_SIO2_ASSUMED = 157; // 유효규산 미측정 시 적정 하한(157mg/kg)을 넣는다. 흙토람은 최대 180까지만 반영.
+  const SOURCES = [
+    {
+      key: "lettuce",
+      text: "노지상추 검정식: 질소 유기물 20 이하 24·21~30 20·31 이상 16kg/10a, 인산 74.893−26.377·log(유효인산), 칼리 27.476−77.646·K/√(Ca+Mg) — 강원도농업기술원 시험연구보고서 표 13",
+      href: "https://www.ares.gangwon.kr/egf/bp/common/front/19650/download#page=21",
+    },
+    {
+      key: "rice",
+      text: "벼 검정식: 질소 11.17−0.133·유기물+0.025·유효규산, 인산 (100−유효인산)×0.1 — 농촌진흥청 작물별 시비처방기준(장병춘, 2010), 한국농촌경제연구원 R665(2012) p.2 인용",
+      href: "https://repository.krei.re.kr/bitstream/2018.oak/21185/1/",
+    },
+    {
+      key: "range",
+      text: "검정식을 확보하지 못한 항목(벼 칼리, 고구마 질소·인산·칼리)은 작물별 적정 범위와 비교해 표준시비량을 조정: 범위 초과는 최소량 3kg, 범위 안은 표준량, 부족은 부족한 비율만큼 늘리되 최대 1.5배 — 어스매치 임시 규칙",
+    },
+    {
+      key: "price",
+      text: "비료값: 요소(N 46%) 20kg 26,600원, 용성인비(P₂O₅ 20%) 20kg 15,700원, 염화칼륨(K₂O 60%) 20kg 16,700원 — 남인천농협 비료 가격표 영세가, 기준일 2026.09.21",
+      href: "https://nicac.nonghyup.com/nicac/61652/subview.do",
+    },
+  ];
+  // 적정 범위 비교 규칙: 초과 → 최소량, 적정 → 표준, 부족 → 부족 비율만큼 증량(최대 1.5배).
+  function rangeRule(std, x, n) {
+    if (x > n.max) return { rate: Math.min(std, MIN_RATE), why: "적정 초과 → 최소량" };
+    if (x >= n.min) return { rate: std, why: "적정 → 표준량" };
+    const up = Math.min(1.5, 1 + (n.min - x) / n.min);
+    return { rate: std * up, why: "부족 → 표준의 " + fmt(up, 2) + "배" };
+  }
+  // 토양 검정값으로 작기당 추천 성분량(kg/10a)을 계산한다.
+  function soilRecommendation(crop, v) {
+    const std = STANDARD[crop]?.rates;
+    const metrics = measurements(crop);
+    if (!std || !metrics.length) return null;
+    const m = Object.fromEntries(metrics.map((n) => [n.key, n]));
+    const floor = (x) => Math.max(MIN_RATE, x);
+    if (crop === "상추") {
+      if (!LETTUCE.every((n) => present(v[n.key])) || v.p <= 0 || v.ca + v.mg <= 0) return null;
+      const p = 74.893 - 26.377 * Math.log10(v.p);
+      const k = 27.476 - (77.646 * v.k) / Math.sqrt(v.ca + v.mg);
+      return {
+        rates: [v.om <= 20 ? 24 : v.om <= 30 ? 20 : 16, floor(p), floor(k)],
+        why: [
+          "유기물 " + fmt(v.om, 0) + "g/kg 구간",
+          "검정식 " + fmt(p, 1) + (p < MIN_RATE ? " → 최소량" : ""),
+          "검정식 " + fmt(k, 1) + (k < MIN_RATE ? " → 최소량" : ""),
+        ],
+        method: "노지상추 검정식",
+        sources: ["lettuce"],
+      };
+    }
+    if (crop === "벼") {
+      if (!["om", "p", "k"].every((key) => present(v[key]))) return null;
+      const si = present(v.si) ? Math.min(180, v.si) : RICE_SIO2_ASSUMED;
+      const n = 11.17 - 0.133 * v.om + 0.025 * si;
+      const p = (100 - v.p) * 0.1;
+      const k = rangeRule(std[2], v.k, m.k);
+      return {
+        rates: [Math.max(0, n), floor(p), k.rate],
+        why: [
+          "검정식" + (present(v.si) ? "" : " · 유효규산 미측정 → " + RICE_SIO2_ASSUMED + " 가정"),
+          "검정식 " + fmt(p, 1) + (p < MIN_RATE ? " → 최소량" : ""),
+          k.why,
+        ],
+        method: "벼 검정식 + 적정 범위 비교",
+        sources: ["rice", "range"],
+      };
+    }
+    if (crop === "고구마") {
+      if (!["p", "k"].every((key) => present(v[key]))) return null;
+      const p = rangeRule(std[1], v.p, m.p);
+      const k = rangeRule(std[2], v.k, m.k);
+      return {
+        rates: [std[0], p.rate, k.rate],
+        why: ["질소 검정값 없음 → 표준량", p.why, k.why],
+        method: "적정 범위 비교",
+        sources: ["range"],
+      };
+    }
+    return null;
+  }
   function seasonalPlan(pc, values, crop) {
     let rates;
     let method;
+    let why = null;
+    let sources = [];
     if (COMPONENTS.every((n) => present(values[n.key]))) {
       rates = COMPONENTS.map((n) => values[n.key]);
       method = "검정서의 작기당 추천 성분량";
-    } else if (
-      crop === "상추" &&
-      COMPONENTS.every((n) => !present(values[n.key])) &&
-      LETTUCE.every((n) => present(values[n.key])) &&
-      values.p > 0 &&
-      values.ca + values.mg > 0
-    ) {
-      // Attachment's middle scenario: P floor 3 kg/10a and K floor 0 kg/10a.
-      rates = [
-        values.om <= 20 ? 24 : values.om <= 30 ? 20 : 16,
-        Math.max(3, 74.893 - 26.377 * Math.log10(values.p)),
-        Math.max(0, 27.476 - (77.646 * values.k) / Math.sqrt(values.ca + values.mg)),
-      ];
-      method = "노지상추 검정식 기준";
-    } else return null;
+    } else {
+      const rec = soilRecommendation(crop, values);
+      if (!rec) return null;
+      ({ rates, method, why, sources } = rec);
+    }
     const nutrients = (rates.reduce((a, b) => a + b, 0) * sqm(pc)) / 1000;
     return Number.isFinite(nutrients / blendFraction)
-      ? { rates, nutrients, kg: nutrients / blendFraction, method }
+      ? { rates, nutrients, kg: nutrients / blendFraction, method, why, sources, crop }
       : null;
   }
   function caseValues(id, crop) {
@@ -508,32 +591,7 @@
     );
   }
   function fieldResults() {
-    const counts = PARCELS.flatMap((pc) => {
-      const values = state.values[pc.id];
-      const measured = measurements(caseCrop(pc.id)).filter((n) => present(values[n.key]));
-      if (measured.length === LETTUCE.length)
-        return [{ pc, n: measured.filter((n) => status(n, values[n.key]) !== "ok").length }];
-      return [];
-    });
-    const countMax = Math.max(7, ...counts.map((c) => c.n));
-    const comparison = !counts.length
-      ? ""
-      : '<section class="count-figure" aria-label="필지별 적정 범위 이탈 항목 수"><h2>적정 범위를 벗어난 항목</h2>' +
-        counts
-          .map(
-            ({ pc, n }) =>
-              '<div class="count-line"><span>' +
-              fieldLabel(pc) +
-              '</span><div class="count-rail" aria-hidden="true"><i style="width:' +
-              (n / countMax) * 100 +
-              '%"></i></div><strong>' +
-              n +
-              "개</strong></div>",
-          )
-          .join("") +
-        "</section>";
     return (
-      comparison +
       PARCELS.map((pc) => {
         const vals = state.values[pc.id];
         const metrics = measurements(caseCrop(pc.id));
@@ -591,21 +649,54 @@
   }
   function planCards() {
     return PARCELS.map((pc) => {
-      const plan = seasonalPlan(pc, state.values[pc.id], caseCrop(pc.id));
-      const text = !plan
-        ? "<strong>추천량 확인 필요</strong><p>검정서에 적힌 질소·인산·칼리 추천량을 입력하면 제품 무게를 계산합니다.</p>"
-        : "<strong>" +
-          formatKg(plan.kg) +
-          "kg</strong><p>" +
-          plan.method +
-          "</p><p>1,000㎡당 " +
-          COMPONENTS.map((n, i) => n.name + " " + formatKg(plan.rates[i]) + "kg").join(" · ") +
-          "</p><p>성분량 " +
-          formatKg(plan.nutrients) +
-          "kg ÷ 가정 함량 40% = 맞춤 제품 " +
-          formatKg(plan.kg) +
-          "kg</p>";
-      return '<article class="rx"><h3>' + fieldLabel(pc) + "</h3>" + text + "</article>";
+      const crop = caseCrop(pc.id);
+      const plan = seasonalPlan(pc, state.values[pc.id], crop);
+      const std = STANDARD[crop]?.rates;
+      const head =
+        '<header class="rx-head"><h3>' +
+        fieldLabel(pc) +
+        "</h3><span>" +
+        fmt(sqm(pc), 0) +
+        "㎡</span></header>";
+      if (!plan)
+        return (
+          '<article class="rx rx-card">' +
+          head +
+          '<p class="pending">유기물·유효인산·칼륨 등 검정값을 입력하면 처방이 나옵니다.</p></article>'
+        );
+      const tiles = COMPONENTS.map((n, i) => {
+        const d = std ? plan.rates[i] - std[i] : 0;
+        const dir = Math.abs(d) < 0.05 ? "same" : d < 0 ? "down" : "up";
+        return (
+          '<div class="nut ' +
+          dir +
+          '"><span>' +
+          n.name +
+          "</span><strong>" +
+          formatKg(plan.rates[i]) +
+          "</strong><small>" +
+          (dir === "same" ? "표준과 같음" : (d < 0 ? "▼ " : "▲ ") + formatKg(Math.abs(d))) +
+          (std ? " · 표준 " + formatKg(std[i]) : "") +
+          "</small>" +
+          (plan.why ? "<em>" + plan.why[i] + "</em>" : "") +
+          "</div>"
+        );
+      }).join("");
+      const bags = packCount(plan.kg, prices.newKg);
+      return (
+        '<article class="rx rx-card">' +
+        head +
+        '<p class="rx-method">' +
+        plan.method +
+        " · kg/1,000㎡</p>" +
+        '<div class="nuts">' +
+        tiles +
+        '</div><div class="rx-foot"><span>이 필지에 줄 양</span><b>성분 ' +
+        formatKg(plan.nutrients) +
+        "kg · 맞춤 비료 10kg × " +
+        bags +
+        "포</b></div></article>"
+      );
     }).join("");
   }
   function caseInput(pc, n, unit) {
@@ -651,8 +742,143 @@
       })
       .join("");
   }
+  // 최적 상태 대비 시나리오. 최적 = 100, 보수적·중간·낙관적은 토양 개선 효과의 크기.
+  // 선행연구를 참고한 가정값이며 해당 농지의 실측 예측이 아니다.
+  const ANALYSIS = {
+    A: {
+      basis:
+        "A 농가 · 노지 상추 · 21,848㎡ · 2024.11.11 검정 · 적정 범위 이탈 6개(pH·유기물·인산·칼륨·칼슘·마그네슘)",
+      issue: "심한 양분 불균형",
+      value: "비료비 절감 · 상품성 개선",
+      now: [
+        { label: "전체 수확량", mid: 95, low: 85, high: 100 },
+        { label: "상품률", mid: 95, low: 90, high: 100 },
+        { label: "판매 가능 수확량", mid: 90.25, low: 76.5, high: 100 },
+      ],
+      gain: [
+        { label: "생산량", mid: 5.3, low: 0, high: 17.6 },
+        { label: "상품률", mid: 5.3, low: 0, high: 11.1 },
+        { label: "판매 가능 수확량", mid: 10.8, low: 0, high: 30.7 },
+      ],
+      why: "칼륨이 적정 상한의 4.8배이고 마그네슘도 많은데 칼슘은 부족합니다. 칼슘 흡수가 막히면 잎끝마름(팁번)으로 상품성이 떨어질 수 있습니다.",
+    },
+    B: {
+      basis:
+        "B 농가 · 벼(일반답) · 2,221㎡ · 2025.05.08 검정 · 적정 범위 이탈 4개(유기물·인산·칼륨·칼슘) · 유효규산 미측정",
+      issue: "양분 과잉",
+      value: "비료비 절감 · 밥맛 관리",
+      now: [
+        { label: "전체 수확량", mid: 97, low: 92, high: 100 },
+        { label: "식미치", mid: 97, low: 95, high: 100 },
+      ],
+      gain: [
+        { label: "생산량", mid: 3.1, low: 0, high: 8.7 },
+        { label: "식미치", mid: 3.1, low: 0, high: 5.3 },
+      ],
+      why: "유기물이 많아 질소가 겹쳐 들어가면 벼가 쓰러지기 쉽고, 쌀 단백질이 늘어 밥맛이 떨어질 수 있습니다.",
+    },
+    C: {
+      basis:
+        "C 농가 · 고구마 · 3,306㎡ · 2024.08.12 검정 · 적정 범위 이탈 5개(pH·유기물·인산·칼륨·칼슘)",
+      issue: "양분 부족",
+      value: "수확량 · 상품성 향상",
+      now: [
+        { label: "전체 수확량", mid: 85, low: 75, high: 95 },
+        { label: "외관 상품성", mid: 85, low: 75, high: 95 },
+      ],
+      gain: [
+        { label: "생산량", mid: 17.6, low: 5.3, high: 33.3 },
+        { label: "외관 상품성", mid: 17.6, low: 5.3, high: 33.3 },
+      ],
+      why: "칼륨이 적정 하한의 44%라 고구마가 덜 굵어질 수 있고, pH 7.3에서는 질긴 섬유질이 늘 수 있습니다.",
+    },
+  };
+  let analysisCase = "A";
+  function landingAnalysis() {
+    const a = ANALYSIS[analysisCase];
+    const pct = (x) => Number(x.toFixed(2)).toLocaleString("ko-KR", { maximumFractionDigits: 2 }) + "%";
+    const nowRows = a.now
+      .map(
+        (r) =>
+          '<div class="optimal-row"><div class="optimal-head"><span>' +
+          r.label +
+          "</span><strong>" +
+          pct(r.mid) +
+          '</strong></div><div class="optimal-rail" aria-hidden="true"><i class="optimal-mid" style="width:' +
+          r.mid +
+          '%"></i><b class="optimal-full"></b></div><p>보수적~낙관적 ' +
+          pct(r.high) +
+          "~" +
+          pct(r.low) +
+          "</p></div>",
+      )
+      .join("");
+    const gains = a.gain
+      .map(
+        (g) =>
+          '<div class="gain"><strong>+' +
+          pct(g.mid) +
+          "</strong><span>" +
+          g.label +
+          "</span><small>" +
+          pct(g.low) +
+          "~" +
+          pct(g.high) +
+          "</small></div>",
+      )
+      .join("");
+    // 비료 사용량은 처방 화면과 같은 계산(soilRecommendation · quote)으로 구한다.
+    const c = CASES[analysisCase];
+    const plan = seasonalPlan({ area: c.m2 / M2_PER_PYEONG }, c.values, c.crop);
+    const stdRates = STANDARD[c.crop].rates;
+    const from = stdRates.reduce((s, x) => s + x, 0);
+    const to = plan ? plan.rates.reduce((s, x) => s + x, 0) : from;
+    const change = ((to - from) / from) * 100;
+    const unit = costPerKg();
+    const won = (stdRates.reduce((s, x, i) => s + (x - plan.rates[i]) * unit[i], 0) * c.m2) / 1000;
+    const max = Math.max(from, to);
+    const fert =
+      '<div class="cost-line"><div><span>표준시비량</span><strong>' +
+      fmt(from, 1) +
+      'kg</strong></div><div class="cost-rail" aria-hidden="true"><i style="--portion:' +
+      from / max +
+      '"></i></div></div><div class="cost-line"><div><span>검정 처방</span><strong>' +
+      fmt(to, 1) +
+      'kg</strong></div><div class="cost-rail" aria-hidden="true"><i class="tone-1" style="--portion:' +
+      to / max +
+      '"></i></div></div><p class="analysis-big">' +
+      (change <= 0 ? "-" : "+") +
+      fmt(Math.abs(change), 1) +
+      "% <small>질소·인산·칼리 성분량 · kg/1,000㎡</small></p><p>" +
+      fmt(c.m2, 0) +
+      "㎡ 전체 " +
+      formatKg((from * c.m2) / 1000) +
+      "kg → " +
+      formatKg((to * c.m2) / 1000) +
+      "kg · 비료값 " +
+      (won >= 0 ? "약 " + money(won) + " 절감" : "약 " + money(-won) + " 더 듦") +
+      (won < 0 ? " (부족한 성분을 채우는 데 드는 값)" : "") +
+      "</p>";
+    return (
+      '<p class="analysis-basis">산정 기준 · ' +
+      a.basis +
+      '</p><div class="analysis-tags"><span>주요 문제 <b>' +
+      a.issue +
+      "</b></span><span>핵심 가치 <b>" +
+      a.value +
+      '</b></span></div><h3>최적 상태를 100으로 볼 때, 지금은</h3>' +
+      nowRows +
+      '<h3>토양을 최적으로 맞추면</h3><div class="gains">' +
+      gains +
+      "</div><h3>비료 사용량</h3>" +
+      fert +
+      '<p class="analysis-why">' +
+      a.why +
+      '</p><p class="fine">큰 숫자는 중간 시나리오, 작은 숫자는 보수적~낙관적 범위입니다. 선행연구를 참고한 가정이며 이 밭에서 잰 예측값이 아닙니다.</p>'
+    );
+  }
   const caseNotes = {
-    A: "유효인산은 1,217mg/kg입니다. 상추밭 적정 범위의 상한은 400mg/kg입니다.",
+    A: "유효인산은 1,217mg/kg입니다. 밭 적정 범위의 상한은 400mg/kg입니다.",
     B: "유기물·인산·칼륨·칼슘이 논의 적정 범위를 웃돕니다. 유효규산은 자료에 측정값이 없습니다.",
     C: "고구마밭의 유기물은 적정 하한의 절반이고, 칼륨은 절반에도 못 미칩니다. 인산도 부족합니다.",
   };
@@ -698,7 +924,7 @@
   var FARMER_RATE = 13; // 예시 농가의 웃거름 사용량(kg/100평)
   var STANDARD_RATE = 11; // 표준 웃거름: 100평당 11kg
   var STORE_KEY = "pilji-values-v1";
-  var STEPS = ["upload", "result", "prescription", "order"];
+  var STEPS = ["upload", "result", "prescription", "order", "paid"];
   var ROUTES = STEPS.concat(["example", "agency", "progress", "agency-cost"]);
   var BY = {};
   NUTRIENTS.forEach(function (n) {
@@ -775,7 +1001,7 @@
           PARCEL_IDS.indexOf(p.id) >= 0 &&
           p.id.length === 1 &&
           typeof p.area === "number" &&
-          p.area > 0
+          p.area >= 0
         );
       });
     if (ok) {
@@ -786,7 +1012,7 @@
       FARM.place = f.place === "서산" ? "서산시" : f.place;
       FARM.crop = f.crop;
       setParcels(f.parcels);
-    } else setParcels([{ id: "A", area: 1000 / M2_PER_PYEONG }]);
+    } else setParcels([{ id: "A", area: 0 }]);
   })();
 
   var state = { values: {}, slots: {}, files: {} };
@@ -1228,6 +1454,7 @@
       );
     },
     "landing-report": landingReport,
+    "landing-analysis": landingAnalysis,
     "farm-title": function () {
       if (FARM.crop === CASE_MODE) return "수원 농가 사례 · " + ids().join(" · ");
       return esc(FARM.crop) + " · 필지 " + ids().join("·");
@@ -1253,18 +1480,15 @@
     },
     total: renderTotal,
     summary: renderSummary,
-    order: renderOrder,
+    "rx-hero": renderRxHero,
+    "order-items": renderOrderItems,
+    paid: renderPaid,
   };
+  // 성분 1kg 값은 단비 한 포 가격 ÷ (포 무게 × 성분 함량)으로 구한다. 기본값은 SOURCES의 농협 판매가.
   const priceFields = [
-    {
-      key: "oldKg",
-      label: "파워원예S 한 포 무게",
-      unit: "kg",
-      value: 20,
-      min: 0.1,
-      step: 0.1,
-    },
-    { key: "oldPrice", label: "파워원예S 한 포 가격", unit: "원", value: 20000, min: 1 },
+    { key: "urea", label: "요소 20kg 한 포 (N 46%)", unit: "원", value: 26600, min: 1 },
+    { key: "phos", label: "용성인비 20kg 한 포 (P₂O₅ 20%)", unit: "원", value: 15700, min: 1 },
+    { key: "potash", label: "염화칼륨 20kg 한 포 (K₂O 60%)", unit: "원", value: 16700, min: 1 },
     {
       key: "newKg",
       label: "맞춤 비료 한 포 무게",
@@ -1273,28 +1497,14 @@
       min: 0.1,
       step: 0.1,
     },
-    { key: "newPrice", label: "맞춤 비료 한 포 가격", unit: "원", value: 10000, min: 1 },
-    {
-      key: "oldRate",
-      label: "평소 100평당 파워원예S 사용량",
-      unit: "kg",
-      value: 13,
-      min: 0.1,
-      step: 0.1,
-    },
-    {
-      key: "seasonRate",
-      label: "작기당 기존 비료 사용량 (1,000㎡ 기준)",
-      unit: "kg",
-      value: 100,
-      min: 0.1,
-      step: 0.1,
-    },
-    { key: "oldFee", label: "기존 비료 배송비", unit: "원", value: 0, min: 0 },
-    { key: "blend", label: "맞춤 배합비", unit: "원", value: 5000, min: 0 },
-    { key: "delivery", label: "맞춤 배송비", unit: "원", value: 5000, min: 0 },
   ];
-  const priceKey = "earthmatch-prices-v1";
+  const GRADES = [
+    { key: "urea", pct: 0.46 },
+    { key: "phos", pct: 0.2 },
+    { key: "potash", pct: 0.6 },
+  ];
+  const costPerKg = () => GRADES.map((g) => prices[g.key] / (20 * g.pct));
+  const priceKey = "earthmatch-prices-v2";
   const savedPrices = loadJSON(priceKey) || {};
   const prices = {};
   function validPrice(field, value) {
@@ -1308,7 +1518,6 @@
   priceFields.forEach((f) => {
     prices[f.key] = validPrice(f, savedPrices[f.key]) ? savedPrices[f.key] : f.value;
   });
-  FARMER_RATE = prices.oldRate;
   const requestKey = "earthmatch-field-records-v2";
   const requests = loadJSON(requestKey) || [];
   let request = requests.at(-1);
@@ -1322,73 +1531,72 @@
   const money = (n) => Math.round(n).toLocaleString("ko-KR") + "원";
 
   function rowsFor(scope) {
-    if (scope === "example") return sampleRows();
+    if (scope === "example" || scope === "hero") {
+      const rows = EXAMPLE_FARM.parcels.map((pc) => {
+        const crop = caseCrop(pc.id, CASE_MODE);
+        const plan = seasonalPlan(pc, caseValues(pc.id, CASE_MODE), crop);
+        return { ...pc, crop, plan, kg: plan?.kg };
+      });
+      return scope === "hero" ? rows.filter((r) => r.id === "A") : rows;
+    }
     if (scope === "agency")
       return (request?.parcels || [])
         .filter((p) => p.stage === 3)
         .map((p) => {
           const plan = receiptPlan(p);
-          return { ...p, kg: plan?.kg };
+          return { ...p, crop: caseCrop(p.id, request.crop), plan, kg: plan?.kg };
         });
-    return PARCELS.map((pc) => ({
-      ...pc,
-      kg:
-        FARM.crop === "마늘"
-          ? validValues(state.values[pc.id])
-            ? prescribe(pc).after
-            : undefined
-          : seasonalPlan(pc, state.values[pc.id], caseCrop(pc.id))?.kg,
-    }));
+    return PARCELS.map((pc) => {
+      const crop = caseCrop(pc.id);
+      const plan = seasonalPlan(pc, state.values[pc.id], crop);
+      return { ...pc, crop, plan, kg: plan?.kg };
+    });
   }
   function packCount(kg, pack) {
     return Math.ceil(Math.round(kg * 100) / 100 / pack - 1e-10);
   }
+  // 같은 필지에 표준시비량대로 줄 때와 검정 처방대로 줄 때의 성분량·비료값(단비 기준)을 비교한다.
   function quote(scope) {
     const available = rowsFor(scope);
-    const rows = available.filter((r) => present(r.kg));
-    const seasonal = scope !== "farm" || FARM.crop !== "마늘";
-    const rateKey = seasonal ? "seasonRate" : "oldRate";
-    if (
-      !rows.length ||
-      priceFields.some(
-        (f) =>
-          !(["oldRate", "seasonRate"].includes(f.key) && f.key !== rateKey) &&
-          !validPrice(f, prices[f.key]),
-      )
-    )
-      return null;
-    const area = rows.reduce((s, r) => s + r.area, 0);
-    const oldUse = seasonal
-      ? (rows.reduce((s, r) => s + sqm(r), 0) * prices.seasonRate) / 1000
-      : (area * prices.oldRate) / 100;
-    const oldBags = packCount(oldUse, prices.oldKg);
+    const rows = available.filter((r) => r.plan && STANDARD[r.crop]);
+    if (!rows.length || priceFields.some((f) => !validPrice(f, prices[f.key]))) return null;
+    const unit = costPerKg();
+    const std = [0, 0, 0];
+    const rec = [0, 0, 0];
+    rows.forEach((r) => {
+      const m2 = sqm(r);
+      STANDARD[r.crop].rates.forEach((x, i) => (std[i] += (x * m2) / 1000));
+      r.plan.rates.forEach((x, i) => (rec[i] += (x * m2) / 1000));
+    });
+    const cost = (kg) => kg.reduce((s, x, i) => s + x * unit[i], 0);
     const items = rows.map((r) => ({ ...r, bags: packCount(r.kg, prices.newKg) }));
-    const bags = items.reduce((s, r) => s + r.bags, 0);
-    const newExtras = bags ? prices.blend + prices.delivery : 0;
+    const sources = [...new Set(rows.flatMap((r) => r.plan.sources || []))];
     return {
       items,
-      seasonal,
-      skipped: available.filter((r) => !present(r.kg)).map((r) => r.id),
-      area,
-      oldUse,
-      oldBags,
-      bags,
-      newExtras,
-      oldTotal: oldBags * prices.oldPrice + prices.oldFee,
-      newTotal: bags * prices.newPrice + newExtras,
+      seasonal: true,
+      skipped: available.filter((r) => !rows.includes(r)).map((r) => r.id),
+      area: rows.reduce((s, r) => s + sqm(r), 0),
+      std,
+      rec,
+      unit,
+      sources,
+      crops: [...new Set(rows.map((r) => r.crop))],
+      bags: items.reduce((s, r) => s + r.bags, 0),
+      oldTotal: cost(std),
+      newTotal: cost(rec),
     };
   }
   function difference(q) {
-    const delta = q.oldTotal - q.newTotal;
+    const delta = Math.round(q.oldTotal - q.newTotal);
     return delta === 0
-      ? "예상 구매비 동일"
-      : money(Math.abs(delta)) + (delta > 0 ? " 절감" : " 증가");
+      ? "비료값 차이 없음"
+      : money(Math.abs(delta)) + (delta > 0 ? " 절감" : " 더 듦");
   }
   function barChart(q) {
     const max = Math.max(q.oldTotal, q.newTotal, 1);
     return [
-      ["파워원예S", q.oldTotal],
-      ["어스매치 맞춤 비료", q.newTotal],
+      ["표준시비량대로", q.oldTotal],
+      ["검정 처방대로", q.newTotal],
     ]
       .map(
         ([label, val], i) =>
@@ -1412,20 +1620,22 @@
       difference(q) +
       "</div>" +
       barChart(q) +
-      '<p class="fine">' +
-      (q.seasonal ? "한 작기" : "웃거름 1회") +
-      " · 비교 필지 " +
+      '<p class="fine">한 작기 · 비교 필지 ' +
       q.items.map((p) => p.id).join("·") +
-      (q.skipped.length ? " · 산정 대기 " + q.skipped.join("·") + " 제외" : "") +
-      " · 포대 단위 구매 · 배합비·배송비 포함. " +
+      (q.skipped.length ? " · 검정값 대기 " + q.skipped.join("·") + " 제외" : "") +
+      " · 성분량 " +
+      formatKg(q.std.reduce((a, b) => a + b, 0)) +
+      "kg → " +
+      formatKg(q.rec.reduce((a, b) => a + b, 0)) +
+      "kg · 질소·인산·칼리를 단비로 살 때 값. " +
       priceLabel() +
       "</p>"
     );
   }
   function priceLabel() {
     return priceFields.some((f) => prices[f.key] !== f.value)
-      ? "입력한 구매 조건 기준입니다."
-      : "비교용 포대 규격과 단가를 적용했습니다.";
+      ? "입력한 가격 기준입니다."
+      : "남인천농협 판매가(영세, 2026.09.21) 기준입니다.";
   }
   function priceInputs() {
     return (
@@ -1452,110 +1662,284 @@
             '"></label>',
         )
         .join("") +
-      '</div><p class="fine">두 비료의 단가는 각각 포장된 한 포 가격입니다. 맞춤 배합비와 배송비는 주문 전체에 한 번 더합니다. 제품 표시와 실제 견적에 맞게 수정하세요.</p>'
+      '</div><p class="fine">성분 1kg 값 = 한 포 가격 ÷ (20kg × 성분 함량). 사는 곳의 가격으로 바꿔 보세요. 맞춤 비료 한 포 무게는 포장 명세에만 쓰입니다.</p>'
     );
   }
   function quoteDetails(q) {
     if (!q) return "";
-    const line = (title, kg, bag, bags, price) =>
-      '<tr><th scope="row">' +
-      title +
-      "</th><td>" +
-      formatKg(kg) +
-      "kg</td><td>" +
-      formatKg(bag) +
-      "kg × " +
-      bags +
-      "포</td><td>" +
-      money(price) +
-      "</td><td>" +
-      money(price * bags) +
-      "</td></tr>";
+    const rows = COMPONENTS.map(
+      (n, i) =>
+        '<tr><th scope="row">' +
+        n.name +
+        "</th><td>" +
+        formatKg(q.std[i]) +
+        "kg</td><td>" +
+        formatKg(q.rec[i]) +
+        "kg</td><td>" +
+        money(q.unit[i]) +
+        "</td><td>" +
+        money((q.std[i] - q.rec[i]) * q.unit[i]) +
+        "</td></tr>",
+    ).join("");
     return (
-      '<h3>구매 명세</h3><p class="fine">파워원예S는 농가 전체에 같은 양을 주던 방식으로, 어스매치는 각 필지에 필요한 양을 따로 포장하는 방식으로 비교했습니다.</p><div class="table-scroll"><table><thead><tr><th>비료</th><th>살포량</th><th>구매 규격·수량</th><th>한 포 가격</th><th>비료값</th></tr></thead><tbody>' +
-      line("파워원예S · 전체", q.oldUse, prices.oldKg, q.oldBags, prices.oldPrice) +
-      q.items
-        .map((r) => line("맞춤 · " + r.id + " 필지", r.kg, prices.newKg, r.bags, prices.newPrice))
-        .join("") +
-      '</tbody></table></div><p class="fee-lines">기존 배송비 ' +
-      money(prices.oldFee) +
-      " · 맞춤 배합비 " +
-      money(q.bags ? prices.blend : 0) +
-      " · 맞춤 배송비 " +
-      money(q.bags ? prices.delivery : 0) +
-      "</p>" +
-      '<p class="fine">기존 사용량 가정은 ' +
-      (q.seasonal ? "한 작기 1,000㎡당 " : "웃거름 1회 100평당 ") +
-      formatKg(q.seasonal ? prices.seasonRate : prices.oldRate) +
-      "kg입니다. 파워원예S는 전체 필요량을 합쳐 구매하고, 맞춤 비료는 필지마다 따로 포장합니다. 검정 대행료는 제외했습니다. 제품의 권장 시비량이나 보증 성분을 뜻하지 않습니다.</p>"
+      '<h3>성분별 계산</h3><p class="fine">같은 필지에 표준시비량대로 줄 때와 토양검정 결과로 계산한 양만 줄 때를 비교했습니다. 차액이 양수면 절감입니다.</p><div class="table-scroll"><table><thead><tr><th>성분</th><th>표준시비량</th><th>검정 처방</th><th>성분 1kg 값</th><th>차액</th></tr></thead><tbody>' +
+      rows +
+      "</tbody></table></div>"
     );
   }
-  function renderOrder() {
+  /* ---------- 처방 요약 · 주문서 · 결제 완료 ---------- */
+  const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+  // 필지 하나의 판매가 = 처방 성분량 × 성분 1kg 값(농협 단비 가격). 배합비·배송비는 0원.
+  function itemPrice(r, unit) {
+    return sum(r.plan.rates.map((x, i) => ((x * sqm(r)) / 1000) * unit[i]));
+  }
+  function renderRxHero() {
     const q = quote("farm");
-    if (!q) return "<li>구매비 화면에서 검정 자료와 가격을 먼저 확인하세요.</li>";
+    if (!q)
+      return '<p class="pending">검정서 올리기에서 검정값을 입력하면 필지별 처방이 나옵니다.</p>';
+    const stdKg = sum(q.std);
+    const recKg = sum(q.rec);
+    const saved = q.oldTotal - q.newTotal;
+    const chips = q.items
+      .map((r) => {
+        const std = sum(STANDARD[r.crop].rates);
+        const pct = ((sum(r.plan.rates) - std) / std) * 100;
+        return (
+          '<li class="' +
+          (pct <= 0 ? "down" : "up") +
+          '"><b>' +
+          r.id +
+          "</b> " +
+          esc(r.crop) +
+          " <span>" +
+          (pct <= 0 ? "▼ " : "▲ ") +
+          fmt(Math.abs(pct), 0) +
+          "%</span></li>"
+        );
+      })
+      .join("");
     return (
+      '<div class="rx-hero-main"><p class="eyebrow">처방 요약</p><p class="rx-hero-title">필지 ' +
+      q.items.length +
+      "곳에 성분량 <b>" +
+      formatKg(recKg) +
+      'kg</b></p><p class="rx-hero-sub">표준시비량 ' +
+      formatKg(stdKg) +
+      "kg보다 " +
+      formatKg(Math.abs(stdKg - recKg)) +
+      "kg " +
+      (stdKg >= recKg ? "적게" : "많이") +
+      " · 비료값 <b>" +
+      money(Math.abs(saved)) +
+      (saved >= 0 ? " 절감" : " 더 듦") +
+      '</b></p></div><ul class="rx-hero-chips" aria-label="필지별 표준 대비 증감">' +
+      chips +
+      "</ul>"
+    );
+  }
+  function renderOrderItems() {
+    const q = quote("farm");
+    if (!q)
+      return '<p class="pending">처방할 수 있는 필지가 없습니다. <a href="#upload">검정서 올리기</a>에서 검정값을 먼저 입력해 주세요.</p>';
+    const rows = q.items
+      .map(
+        (r) =>
+          '<tr><th scope="row">' +
+          r.id +
+          ' 필지 <span class="unit">' +
+          esc(r.crop) +
+          " · " +
+          fmt(sqm(r), 0) +
+          "㎡</span></th><td>" +
+          formatKg(r.plan.nutrients) +
+          "kg</td><td>" +
+          r.bags +
+          '포 <span class="unit">(' +
+          formatKg(r.kg) +
+          "kg)</span></td><td>" +
+          money(itemPrice(r, q.unit)) +
+          "</td></tr>",
+      )
+      .join("");
+    return (
+      '<div class="table-scroll"><table class="order-table"><thead><tr><th>필지</th><th>처방 성분량</th><th>맞춤 비료 10kg</th><th>금액</th></tr></thead><tbody>' +
+      rows +
+      '</tbody><tfoot><tr><th scope="row">합계</th><td>' +
+      formatKg(sum(q.rec)) +
+      "kg</td><td>" +
+      q.bags +
+      "포</td><td>" +
+      money(q.newTotal) +
+      '</td></tr></tfoot></table></div><dl class="order-total"><div><dt>상품 금액</dt><dd>' +
+      money(q.newTotal) +
+      '</dd></div><div><dt>배합비</dt><dd>0원</dd></div><div><dt>배송비</dt><dd>0원</dd></div><div class="grand"><dt>결제 금액</dt><dd>' +
+      money(q.newTotal) +
+      "</dd></div></dl>" +
       (q.skipped.length
-        ? "<li>산정 대기 · " + q.skipped.join("·") + " 필지는 포장 대상에서 제외됩니다.</li>"
-        : "") +
-      q.items
+        ? '<p class="fine">검정값이 없는 ' + q.skipped.join("·") + " 필지는 주문에서 빠졌습니다.</p>"
+        : "")
+    );
+  }
+  const ORDER_KEY = "earthmatch-order-v1";
+  const orderStore = loadJSON(ORDER_KEY) || {};
+  function saveOrderStore() {
+    saveJSON(ORDER_KEY, orderStore);
+  }
+  function isoDay(offset) {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return (
+      d.getFullYear() +
+      "-" +
+      String(d.getMonth() + 1).padStart(2, "0") +
+      "-" +
+      String(d.getDate()).padStart(2, "0")
+    );
+  }
+  // 주문서: 입력값은 이 기기(localStorage)에만 저장한다. 결제는 실제로 일어나지 않는다.
+  const ORDER_FIELDS = ["name", "phone", "address", "date", "memo"];
+  const byId = (id) => document.getElementById(id);
+  function readOrderForm() {
+    const d = {};
+    ORDER_FIELDS.forEach((k) => (d[k] = byId("ord-" + k).value.trim()));
+    d.method = document.querySelector('#order-form input[name="method"]:checked')?.value || "";
+    return d;
+  }
+  function fillOrderForm() {
+    const d = orderStore.draft || {};
+    byId("ord-date").min = isoDay(1);
+    ORDER_FIELDS.forEach((k) => {
+      if (typeof d[k] === "string") byId("ord-" + k).value = d[k];
+    });
+    each('#order-form input[name="method"]', (r) => (r.checked = r.value === d.method));
+    checkOrder();
+  }
+  function orderProblems(d) {
+    const p = [];
+    if (!quote("farm")) p.push("주문할 처방");
+    if (!d.name) p.push("받는 분");
+    if (!/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(d.phone)) p.push("연락처");
+    if (!d.address) p.push("배송지");
+    if (!d.date || d.date < isoDay(1)) p.push("희망 도착일");
+    if (!d.method) p.push("결제 수단");
+    if (!byId("ord-agree").checked) p.push("확인 체크");
+    return p;
+  }
+  function checkOrder() {
+    const q = quote("farm");
+    const p = orderProblems(readOrderForm());
+    const button = byId("pay-button");
+    button.disabled = p.length > 0;
+    button.textContent = q ? "결제하기 · " + money(q.newTotal) : "결제하기";
+    byId("order-status").textContent = p.length ? "남은 항목: " + p.join(", ") : "";
+  }
+  function onOrderInput() {
+    orderStore.draft = readOrderForm();
+    saveOrderStore();
+    checkOrder();
+  }
+  byId("order-form").addEventListener("input", onOrderInput);
+  byId("order-form").addEventListener("change", onOrderInput);
+  byId("order-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const d = readOrderForm();
+    if (orderProblems(d).length) return;
+    const q = quote("farm");
+    orderStore.last = {
+      no: "EM-" + isoDay(0).replaceAll("-", "") + "-" + String(1000 + Math.floor(Math.random() * 9000)),
+      total: q.newTotal,
+      method: d.method,
+      date: d.date,
+      name: d.name,
+      phone: d.phone,
+      address: d.address,
+      memo: d.memo,
+      items: q.items.map((r) => ({
+        id: r.id,
+        crop: r.crop,
+        bags: r.bags,
+        price: itemPrice(r, q.unit),
+      })),
+    };
+    saveOrderStore();
+    document.querySelector('[data-render="paid"]').innerHTML = renderPaid();
+    location.hash = "paid";
+  });
+  function koreanDate(iso) {
+    const d = new Date(iso + "T00:00:00");
+    return d.getMonth() + 1 + "월 " + d.getDate() + "일 (" + "일월화수목금토".charAt(d.getDay()) + ")";
+  }
+  function renderPaid() {
+    const o = orderStore.last;
+    if (!o)
+      return '<div class="view-head"><p class="eyebrow">5단계 · 결제</p><h1>결제한 주문이 없습니다</h1><p class="lead">주문서에서 받는 곳과 결제 수단을 입력한 뒤 결제해 주세요.</p></div><a class="btn btn-primary" href="#order">주문서로 가기</a>';
+    return (
+      '<div class="paid-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
+      '<div class="view-head"><p class="eyebrow">5단계 · 결제 완료</p><h1>결제가 완료되었습니다</h1><p class="lead">처방대로 배합한 맞춤 비료를 필지 이름을 붙인 포대로 보내 드립니다. 포대에 적힌 필지에 그대로 뿌리면 됩니다.</p></div>' +
+      '<dl class="paid-meta"><div><dt>주문번호</dt><dd>' +
+      o.no +
+      "</dd></div><div><dt>결제 금액</dt><dd>" +
+      money(o.total) +
+      "</dd></div><div><dt>결제 수단</dt><dd>" +
+      esc(o.method) +
+      "</dd></div><div><dt>도착 예정</dt><dd>" +
+      koreanDate(o.date) +
+      '</dd></div></dl><h2>보내 드릴 포대</h2><ul class="order-list">' +
+      o.items
         .map(
           (r) =>
             "<li><span>" +
             r.id +
-            " 필지용 맞춤 비료<small>포장 " +
+            " 필지용 맞춤 비료 · " +
+            esc(r.crop) +
+            "<small>10kg × " +
             r.bags +
-            "포 × " +
-            formatKg(prices.newKg) +
-            "kg · 잔량 " +
-            formatKg(r.bags * prices.newKg - r.kg) +
-            "kg</small></span><b>사용량 " +
-            formatKg(r.kg) +
-            "kg</b></li>",
+            '포 · 포대에 "' +
+            r.id +
+            ' 필지" 표기</small></span><b>' +
+            money(r.price) +
+            "</b></li>",
         )
-        .join("")
+        .join("") +
+      '</ul><dl class="paid-meta ship"><div><dt>받는 분</dt><dd>' +
+      esc(o.name) +
+      " · " +
+      esc(o.phone) +
+      "</dd></div><div><dt>배송지</dt><dd>" +
+      esc(o.address) +
+      (o.memo ? "<small>" + esc(o.memo) + "</small>" : "") +
+      '</dd></div></dl><p class="demo-note">데모 화면입니다. 실제로 결제되거나 주문이 전송되지 않았습니다.</p><div class="actions"><a class="btn btn-text" href="#prescription">← 처방 다시 보기</a><div class="right"><button class="btn btn-ghost" type="button" onclick="window.print()">주문 내역 인쇄</button><a class="btn btn-primary" href="#top">처음으로</a></div></div>'
     );
   }
   function renderPrices() {
     each("[data-quote]", (el) => {
       const scope = el.dataset.quote;
       const q = quote(scope);
-      const seasonal = scope !== "farm" || FARM.crop !== "마늘";
       el.querySelector("[data-cost-summary]").innerHTML = summary(q);
       el.querySelector("[data-ledger]").innerHTML = quoteDetails(q);
-      el.querySelector('[data-price-field="oldRate"]').hidden = seasonal;
-      el.querySelector('[data-price-field="seasonRate"]').hidden = !seasonal;
     });
-    const q = quote("example");
+    // 첫 화면: A 농가(상추)만, 표준시비량 대비 검정 처방의 비료값 차이.
+    const q = quote("hero");
     const delta = q ? q.oldTotal - q.newTotal : 0;
-    const amount =
-      Math.abs(delta) % 10000 === 0
-        ? fmt(Math.abs(delta) / 10000, 0) + "만 원"
-        : money(Math.abs(delta));
+    const man = Math.round(Math.abs(delta) / 10000);
+    const amount = man >= 1 ? "약 " + fmt(man, 0) + "만 원" : money(Math.abs(delta));
     const title = document.getElementById("vision-hero-title");
     title.innerHTML =
       q && delta > 0
-        ? "한 작기 비료값, <span>" + amount + " 차이</span>"
+        ? "한 작기 비료값, <span><mark>" + amount + "</mark> 절감</span>"
         : q && delta < 0
-          ? "맞춤 비료 구매비가 <span>" + amount + " 더 듭니다</span>"
-          : q
-            ? "두 비료의 <span>예상 구매비가 같습니다</span>"
-            : "같은 밭, 비료값은 <span>얼마나 다를까요?</span>";
+          ? "검정 처방대로면 비료값이 <span><mark>" + amount + "</mark> 더 듭니다</span>"
+          : "같은 밭, 비료값은 <span>얼마나 다를까요?</span>";
     document.getElementById("hero-basis").textContent = q
-      ? "A 농가 견적 · 기존 비료 " +
-        formatKg(prices.seasonRate) +
-        "kg/1,000㎡ · 맞춤 유효성분 40% 가정"
+      ? "A 농가 상추 " +
+        fmt(q.area, 0) +
+        "㎡ · 성분량 " +
+        formatKg(q.std.reduce((a, b) => a + b, 0)) +
+        "kg → " +
+        formatKg(q.rec.reduce((a, b) => a + b, 0)) +
+        "kg · 농협 단비 가격 기준"
       : "가격 설정에서 비교 조건을 확인하세요.";
-    document.querySelector("[data-landing-cost]").innerHTML = q
-      ? barChart(q) +
-        '<p class="fine">A 상추 농가 한 작기 · ' +
-        "기존 " +
-        q.oldBags +
-        "포 / 맞춤 " +
-        q.bags +
-        "포 · 배합비와 배송비 포함. " +
-        priceLabel() +
-        "</p>"
-      : "<p>포대 단가와 기존 사용량을 확인해 주세요.</p>";
+    document.querySelector("[data-landing-cost]").innerHTML = q ? barChart(q) : "";
   }
   function updateEarth() {
     const seasonal = FARM.crop !== "마늘";
@@ -1567,6 +1951,7 @@
     renderPrices();
     document.getElementById("last-request").hidden = !request;
     document.querySelector('[data-view="prescription"] a[href="#order"]').hidden = !quote("farm");
+    checkOrder();
   }
   function receiptPlan(p) {
     return seasonalPlan(p, p.report || {}, caseCrop(p.id, request.crop));
@@ -1675,6 +2060,7 @@
       const personal = loadJSON("earthmatch-my-parcels");
       changeCrop(crops.includes(personal?.crop) ? personal.crop : "상추");
     }
+    if (view === "order") fillOrderForm();
     if (view === "progress" || view === "agency-cost") {
       renderReceipt();
       renderPrices();
@@ -1689,6 +2075,15 @@
         document.querySelector('[data-render="landing-report"]').innerHTML = landingReport();
       }),
     );
+    each("[data-analysis]", (button) =>
+      button.addEventListener("click", () => {
+        analysisCase = button.dataset.analysis;
+        each("[data-analysis]", (tab) =>
+          tab.setAttribute("aria-pressed", String(tab === button)),
+        );
+        document.querySelector('[data-render="landing-analysis"]').innerHTML = landingAnalysis();
+      }),
+    );
     document.getElementById("request-list").addEventListener("change", function () {
       request = requests[Number(this.value)];
       renderReceipt();
@@ -1697,7 +2092,7 @@
     each("[data-quote]", (el) => {
       const scope = el.dataset.quote;
       el.innerHTML =
-        '<section class="quote-sheet"><h2>파워원예S와 어스매치 맞춤 비료</h2><div aria-live="polite" data-cost-summary="' +
+        '<section class="quote-sheet"><h2>표준시비량과 검정 처방의 비료값</h2><div aria-live="polite" data-cost-summary="' +
         scope +
         '"></div><details class="price-edit"><summary>내 구매가로 다시 계산</summary><div data-prices></div></details><div data-ledger="' +
         scope +
@@ -1721,7 +2116,6 @@
         const f = priceFields.find((field) => field.key === input.dataset.price);
         const ok = validPrice(f, input.valueAsNumber);
         prices[f.key] = ok ? input.valueAsNumber : null;
-        if (f.key === "oldRate" && ok) FARMER_RATE = prices.oldRate;
         each('[data-price="' + f.key + '"]', (el) => {
           if (el !== input) el.value = input.value;
           el.setAttribute("aria-invalid", String(!ok));
@@ -2081,13 +2475,26 @@
       state.slots[pc.id] = "done";
       state.files[pc.id] = { name: CASES[pc.id].place + " · " + CASES[pc.id].crop };
     });
+    // 데모일 때만 주문서에 예시 받는 곳을 채운다(이미 입력한 값은 두고).
+    if (!orderStore.draft?.name) {
+      orderStore.draft = {
+        name: "데모 농가",
+        phone: "010-1234-5678",
+        address: "경기도 수원시",
+        date: isoDay(3),
+        memo: "",
+        method: "",
+      };
+      saveOrderStore();
+    }
     saveFarm();
     saveValues();
     syncFarmFields();
     renderParcelEditor();
     buildInputs();
     renderAll();
-    location.hash = "result";
+    // 데모 자료만 채우고 화면은 그대로 둔다. 다음 단계는 '분석 결과 보기'로 넘어간다.
+    document.getElementById("inputs-card").scrollIntoView({ block: "start" });
   });
   document.getElementById("inputs-card").addEventListener("input", function (e) {
     var t = e.target;
@@ -2128,7 +2535,7 @@
           "</b>" +
           '<input id="area-' +
           pc.id +
-          '" type="number" inputmode="numeric" min="1" step="1" value="' +
+          '" type="number" inputmode="numeric" min="0" step="1" value="' +
           (FARM.crop === "마늘" ? Math.round(pc.area) : sqm(pc)) +
           '" data-area="' +
           pc.id +
@@ -2163,8 +2570,41 @@
         .map((x) => new Option(x, x)),
     );
     placeEl.value = FARM.place;
-    document.querySelector('input[name="crop"][value="' + FARM.crop + '"]').checked = true;
+    each('input[name="crop"]', (radio) => {
+      radio.checked = radio.value === FARM.crop;
+    });
     document.getElementById("crop-note").hidden = [CASE_MODE, "마늘", "상추"].includes(FARM.crop);
+    document.getElementById("crop-ranges").innerHTML = cropRangeGuide();
+  }
+  // 고른 작물의 적정 범위. 데모(세 농가)에서는 농가마다 자기 작물 기준으로 판정한다.
+  function cropRangeGuide() {
+    if (FARM.crop === CASE_MODE)
+      return (
+        "<p><b>데모 · " +
+        Object.entries(CASES)
+          .map(([id, c]) => id + " " + c.crop)
+          .join(" · ") +
+        "</b> — 농가마다 자기 작물의 적정 범위로 판정합니다.</p>"
+      );
+    const metrics = measurements(FARM.crop);
+    if (!metrics.length) return "";
+    return (
+      "<p><b>" +
+      esc(FARM.crop) +
+      " 적정 범위</b> · 작물마다 기준이 다릅니다.</p><dl>" +
+      metrics
+        .map(
+          (n) =>
+            "<div><dt>" +
+            n.name +
+            "</dt><dd>" +
+            rangeText(n) +
+            (n.unit ? ' <span class="unit">' + n.unit + "</span>" : "") +
+            "</dd></div>",
+        )
+        .join("") +
+      "</dl>"
+    );
   }
   function parcelsChanged() {
     saveFarm();
@@ -2196,7 +2636,7 @@
     else if (wasCase) {
       const personal = loadJSON("earthmatch-my-parcels");
       setParcels(
-        personal?.parcels || [{ id: "A", area: FARM.crop === "마늘" ? 300 : 1000 / M2_PER_PYEONG }],
+        personal?.parcels || [{ id: "A", area: 0 }],
       );
       if (personal) {
         FARM.province = personal.province;
@@ -2222,7 +2662,7 @@
     var id = e.target.getAttribute("data-area");
     if (!id) return;
     var x = Math.round(parseFloat(e.target.value));
-    if (!isFinite(x) || x < 1) return;
+    if (!isFinite(x) || x < 0) return;
     PARCELS.forEach(function (pc) {
       if (pc.id === id) pc.area = FARM.crop === "마늘" ? x : x / M2_PER_PYEONG;
     });
@@ -2251,7 +2691,7 @@
           return used.indexOf(c) < 0;
         })[0];
       var list = PARCELS.slice();
-      list.push({ id: next, area: 300 });
+      list.push({ id: next, area: 0 });
       list.sort(function (a, b) {
         return a.id < b.id ? -1 : 1;
       });
@@ -2267,7 +2707,7 @@
     FARM.province = EXAMPLE_FARM.province;
     FARM.place = EXAMPLE_FARM.place;
     FARM.crop = "상추";
-    setParcels([{ id: "A", area: 1000 / M2_PER_PYEONG }]);
+    setParcels([{ id: "A", area: 0 }]);
     state.values = {};
     state.slots = {};
     state.files = {};

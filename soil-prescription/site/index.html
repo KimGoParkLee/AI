@@ -12,16 +12,26 @@
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css"
     />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='6' fill='%230a0a0a'/%3E%3Ccircle cx='14' cy='14' r='10' fill='none' stroke='white' stroke-width='2'/%3E%3Cpath d='M14 4v20M4 14h20' stroke='white' stroke-width='2'/%3E%3Cpath d='M15 5.05A9 9 0 0 1 22.95 13H15Z' fill='%233fa66b'/%3E%3C/svg%3E"
+    />
     <link rel="stylesheet" href="./earthmatch.css" />
     <script defer src="./earthmatch.js"></script>
   </head>
   <body>
     <header class="site-header">
       <div class="wrap">
-        <a class="wordmark" href="#top" aria-label="어스매치 첫 화면">어스매치</a>
+        <a class="wordmark" href="#top" aria-label="어스매치 첫 화면"
+          ><svg class="logo-mark" viewBox="0 0 28 28" aria-hidden="true">
+            <circle cx="14" cy="14" r="12.5" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M14 1.5v25M1.5 14h25" stroke="currentColor" stroke-width="2" />
+            <path d="M15 3.05A11 11 0 0 1 24.95 13H15Z" fill="var(--accent)" /></svg
+          ><span>어스매치</span></a
+        >
         <nav aria-label="주 메뉴">
           <a href="#value">농가 사례</a><a href="#agency">검정 대리 신청</a
-          ><a class="header-action" href="#upload">검정서 올리기</a>
+          ><a class="header-action" href="#upload">추천 받기</a>
         </nav>
       </div>
     </header>
@@ -40,7 +50,10 @@
             <span class="num">3</span
             ><a href="#prescription"><span class="label-long">필지별 </span>처방</a>
           </li>
-          <li data-step="order"><span class="num">4</span><span>포장 명세</span></li>
+          <li data-step="order">
+            <span class="num">4</span><a href="#order">주문서</a>
+          </li>
+          <li data-step="paid"><span class="num">5</span><span>결제 완료</span></li>
         </ol>
       </div>
     </div>
@@ -49,10 +62,12 @@
     <main class="view vision" data-view="landing" id="top">
       <section class="vision-section vision-hero" aria-labelledby="vision-hero-title">
         <div class="vision-content">
-          <p class="vision-label">수원 영화동 · 노지상추</p>
-          <h1 id="vision-hero-title">한 작기 비료값, <span>115만 원 차이</span></h1>
+          <h1 id="vision-hero-title">
+            한 작기 비료값, <span><mark>115만 원</mark> 차이</span>
+          </h1>
           <p>
-            같은 상추밭에 파워원예S를 쓸 때와 토양에 맞춰 배합할 때의 예상 구매비를 비교했습니다.
+            같은 밭에 표준시비량대로 줄 때와 토양검정 결과에 맞춰 줄 때의 비료값을 농협 판매가로
+            비교했습니다.
           </p>
           <p class="vision-hero-note" id="hero-basis">
             A 농가 기준 · 기존 비료 100kg/1,000㎡ · 맞춤 유효성분 40% 가정
@@ -69,8 +84,8 @@
         <div class="vision-content">
           <h2 id="vision-problem-title">밭이 달라도 같은 비료를 사셨나요?</h2>
           <p>
-            수원 고색동에서 검사한 두 필지의 결과입니다. 논에는 칼륨이 많았고, 고구마밭에는
-            부족했습니다.
+            가까운 두 필지인데, 논의 칼륨은 적정 상한의 1.6배였고 고구마밭은 하한의 절반에도
+            못 미쳤습니다.
           </p>
         </div>
       </section>
@@ -81,7 +96,7 @@
         aria-labelledby="vision-result-title"
       >
         <div class="vision-content">
-          <h2 id="vision-result-title">검정서로 보는 수원의 세 농가</h2>
+          <h2 id="vision-result-title">검정서로 보는 세 농가</h2>
           <div class="vision-panel">
             <div class="case-switch" role="group" aria-label="농가별 검정 결과">
               <button type="button" data-case="A" aria-pressed="true">A 상추</button
@@ -118,10 +133,21 @@
         aria-labelledby="vision-prescription-title"
       >
         <div class="vision-content">
-          <h2 id="vision-prescription-title">상추밭 한 곳, 두 가지 견적</h2>
-          <p>포대 단위로 사는 비용에 배합비와 배송비를 더했습니다.</p>
-          <div class="vision-panel photo-chart" data-landing-cost></div>
-          <a class="sub-link" href="#example">포대 수와 계산 조건 보기 →</a>
+          <h2 id="vision-prescription-title">밭 한 곳, 최적 상태와 지금 상태</h2>
+          <p>
+            작물에 가장 알맞은 토양을 100으로 놓고, 지금 토양의 생산성·품질과 줄일 수 있는 비료량을
+            계산했습니다.
+          </p>
+          <div class="vision-panel analysis-panel">
+            <div class="case-switch" role="group" aria-label="농가별 최적 상태 비교">
+              <button type="button" data-analysis="A" aria-pressed="true">A 상추</button
+              ><button type="button" data-analysis="B" aria-pressed="false">B 벼</button
+              ><button type="button" data-analysis="C" aria-pressed="false">C 고구마</button>
+            </div>
+            <div data-render="landing-analysis" aria-live="polite"></div>
+          </div>
+          <div class="photo-chart" data-landing-cost hidden></div>
+          <a class="sub-link" href="#example">비료값 계산 조건 보기 →</a>
         </div>
       </section>
 
@@ -159,34 +185,24 @@
             </div>
             <fieldset class="crop-choices">
               <legend>작물</legend>
-              <label
-                ><input type="radio" name="crop" value="수원 농가 사례" /><span
-                  >수원 농가 사례</span
-                ></label
-              >
-              <label><input type="radio" name="crop" value="오이" /><span>오이</span></label
-              ><label><input type="radio" name="crop" value="배추" /><span>배추</span></label
-              ><label><input type="radio" name="crop" value="마늘" /><span>마늘</span></label
-              ><label><input type="radio" name="crop" value="양파" /><span>양파</span></label
-              ><label><input type="radio" name="crop" value="토마토" /><span>토마토</span></label
-              ><label><input type="radio" name="crop" value="고추" /><span>고추</span></label
-              ><label><input type="radio" name="crop" value="상추" /><span>상추</span></label>
+              <label><input type="radio" name="crop" value="고구마" /><span>고구마</span></label
+              ><label><input type="radio" name="crop" value="상추" /><span>상추</span></label
+              ><label><input type="radio" name="crop" value="벼" /><span>벼</span></label>
             </fieldset>
+            <div class="crop-ranges" id="crop-ranges" aria-live="polite"></div>
             <div class="field">
               <span>필지별 재배면적</span>
               <div class="parcel-list" id="parcel-list"></div>
             </div>
             <p class="crop-note" id="crop-note" hidden>
-              검정서의 질소·인산·칼리 추천량을 입력하면 어스매치가 필지 면적에 맞춰 제품 무게를
-              계산합니다.
+              검정값(유기물·유효인산·칼륨 등)으로 추천량을 계산합니다. 검정서에 질소·인산·칼리
+              추천량이 적혀 있으면 그 값을 입력해 주세요. 입력한 추천량을 우선 적용합니다.
             </p>
           </section>
         </div>
         <div class="slots" id="slots"></div>
         <div class="sample-actions">
-          <button class="btn btn-text btn-sm" type="button" id="load-sample">
-            수원 세 농가 검정서 불러오기
-          </button>
+          <button class="btn btn-ghost btn-sm" type="button" id="load-sample">데모</button>
           <a class="btn btn-text btn-sm" id="sample-result" href="#result" hidden>
             입력한 값으로 분석 보기 →
           </a>
@@ -261,7 +277,7 @@
         <div class="actions">
           <a class="btn btn-text" href="#upload">← 검정서 다시 보기</a>
           <a class="btn btn-primary" href="#prescription"
-            >예상 구매비 확인하기 <span aria-hidden="true">→</span></a
+            >필지별 비료 처방 보기 <span aria-hidden="true">→</span></a
           >
         </div>
       </div>
@@ -271,24 +287,20 @@
     <main class="view app" data-view="prescription" hidden>
       <div class="wrap">
         <div class="view-head">
-          <p class="eyebrow">비료 처방</p>
-          <h1>우리 밭의 예상 구매비</h1>
+          <p class="eyebrow">3단계 · 처방</p>
+          <h1>필지별 비료 처방</h1>
           <p class="lead">
-            같은 필지와 기간을 기준으로 기존 비료와 맞춤 비료의 구매비를 비교합니다. 포대 단위로
-            계산하고 배합비와 배송비를 포함합니다.
+            검정값으로 필지마다 질소·인산·칼리를 몇 kg 줄지 계산했습니다. 표준시비량보다 줄일 성분과
+            더 줄 성분을 확인하세요.
           </p>
         </div>
 
-        <p class="quote-context" data-render="farm-title"></p>
+        <section class="rx-hero" data-render="rx-hero" aria-live="polite"></section>
         <section class="season-only">
-          <h2>필지별 비료 사용량</h2>
-          <div class="rx-grid" id="season-plans"></div>
+          <div class="rx-grid rx-cards" id="season-plans"></div>
           <p class="fine">
-            상추 견적은 검정값으로 구한 성분량을 제품 무게로 환산합니다. 맞춤 비료의 질소·인산·칼리
-            함량 합계는 40%로 가정합니다.
-            <a href="https://ares.gangwon.kr/egf/bp/common/front/19650/download#page=21"
-              >노지상추 검정식 출처</a
-            >
+            단위는 1,000㎡당 성분량(kg)입니다. ▼는 표준시비량보다 적게, ▲는 더 많이 주는 성분입니다.
+            맞춤 비료 무게는 질소·인산·칼리 함량 합계 40%로 환산했습니다.
           </p>
         </section>
         <div data-quote="farm"></div>
@@ -307,31 +319,104 @@
 
         <div class="actions">
           <a class="btn btn-text" href="#result">← 분석 결과</a>
-          <a class="btn btn-primary" href="#order"
-            >포장 명세 보기 <span aria-hidden="true">→</span></a
+          <a class="btn btn-primary btn-lg" href="#order"
+            >처방대로 주문하기 <span aria-hidden="true">→</span></a
           >
         </div>
       </div>
     </main>
 
-    <!-- ===== 4. Order complete ===== -->
+    <!-- ===== 4. Order form ===== -->
     <main class="view app" data-view="order" hidden>
       <div class="wrap">
-        <div class="done-card">
-          <div class="view-head">
-            <p class="eyebrow">맞춤 비료</p>
-            <h1>필지별 포장 명세</h1>
-            <p class="lead">필지에 줄 양과 포대에 남는 양을 확인하세요.</p>
-          </div>
-          <ul class="order-list" data-render="order"></ul>
-          <p class="fine">
-            현재 구매 조건으로 계산한 명세입니다. 주문과 결제는 별도로 진행해야 합니다.
+        <div class="view-head">
+          <p class="eyebrow">4단계 · 주문서</p>
+          <h1>맞춤 비료 주문서</h1>
+          <p class="lead">
+            처방대로 필지마다 따로 배합해 필지 이름을 붙인 포대로 보내 드립니다. 받는 곳과 결제
+            수단을 확인해 주세요.
           </p>
-          <div class="actions" style="border: 0; padding-top: 0">
-            <a class="btn btn-text" href="#prescription">← 처방 다시 보기</a>
-            <button class="btn btn-primary" type="button" data-print>명세 인쇄</button>
-          </div>
         </div>
+
+        <section class="order-sheet" aria-labelledby="order-items-title">
+          <h2 id="order-items-title">주문 상품</h2>
+          <div data-render="order-items"></div>
+        </section>
+
+        <form class="order-form" id="order-form" novalidate>
+          <section aria-labelledby="ship-title">
+            <h2 id="ship-title">받는 곳</h2>
+            <div class="order-fields">
+              <label class="field"
+                >받는 분<input id="ord-name" name="name" autocomplete="name" required
+              /></label>
+              <label class="field"
+                >연락처<input
+                  id="ord-phone"
+                  name="phone"
+                  type="tel"
+                  inputmode="tel"
+                  autocomplete="tel"
+                  placeholder="010-0000-0000"
+                  pattern="0[0-9]{1,2}-?[0-9]{3,4}-?[0-9]{4}"
+                  required
+              /></label>
+              <label class="field wide"
+                >배송지<input
+                  id="ord-address"
+                  name="address"
+                  autocomplete="street-address"
+                  placeholder="시·군·구, 읍·면·동, 번지"
+                  required
+              /></label>
+              <label class="field"
+                >희망 도착일<input id="ord-date" name="date" type="date" required
+              /></label>
+              <label class="field"
+                >요청 사항 <span class="unit">(선택)</span
+                ><input id="ord-memo" name="memo" placeholder="예: 창고 앞에 내려 주세요"
+              /></label>
+            </div>
+          </section>
+
+          <fieldset class="pay-methods">
+            <legend>결제 수단</legend>
+            <label
+              ><input type="radio" name="method" value="신용·체크카드" required /><span
+                >신용·체크카드</span
+              ></label
+            ><label
+              ><input type="radio" name="method" value="계좌이체" /><span>계좌이체</span></label
+            ><label
+              ><input type="radio" name="method" value="농협 간편결제" /><span
+                >농협 간편결제</span
+              ></label
+            >
+          </fieldset>
+
+          <label class="agree"
+            ><input type="checkbox" id="ord-agree" required /> 주문 상품과 받는 곳을
+            확인했습니다.</label
+          >
+          <p class="fine">입력한 정보는 이 기기에만 저장되고 어디에도 전송되지 않습니다.</p>
+
+          <div class="actions">
+            <a class="btn btn-text" href="#prescription">← 처방 다시 보기</a>
+            <div class="right">
+              <span class="muted" id="order-status" aria-live="polite"></span>
+              <button class="btn btn-primary btn-lg" type="submit" id="pay-button" disabled>
+                결제하기
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </main>
+
+    <!-- ===== 5. Payment complete ===== -->
+    <main class="view app" data-view="paid" hidden>
+      <div class="wrap">
+        <div class="paid-card" data-render="paid"></div>
       </div>
     </main>
 
@@ -341,8 +426,8 @@
           <p class="eyebrow">A 농가 · 수원 영화동</p>
           <h1>상추 한 작기의 비료값</h1>
           <p class="lead">
-            재배면적 21,848㎡ 기준입니다. 평소 쓰는 양과 포대 가격을 바꿔 우리 농가의 구매 조건과
-            비교해 보세요.
+            세 농가의 검정값으로 계산한 처방과 표준시비량의 비료값 비교입니다. 비료 가격을 사는 곳의
+            가격으로 바꿔 보세요.
           </p>
         </div>
         <div data-quote="example"></div>
