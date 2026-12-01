@@ -2,6 +2,8 @@
 
 토양검정서로 필지별 양분 상태를 살펴보고, 기존 비료와 맞춤 비료의 예상 구매비를 비교하는 웹사이트입니다. [사이트 첫 화면](soil-prescription/site/index.html)
 
+https://earthmatch.vercel.app
+
 ## 실행
 
 저장소 루트에서 아래 명령을 실행한 뒤 브라우저로 `http://localhost:8000`을 엽니다. 파일을 직접 열어도 사용할 수 있습니다.
