@@ -17,7 +17,7 @@ const browser = Object.fromEntries(
 const node = Object.fromEntries(
   ["process", "console", "Buffer", "URL", "setTimeout", "clearTimeout", "globalThis", "TextDecoder", "TextEncoder",
    "performance", "module", "require", "document", "window", "localStorage", "location", "Storage", "File", "DataTransfer",
-   "Event", "DOMException", "Math", "EarthmatchCore", "history"].map((n) => [n, "readonly"]),
+   "Event", "DOMException", "Element", "Document", "DocumentFragment", "getComputedStyle", "Math", "EarthmatchCore", "history"].map((n) => [n, "readonly"]),
 );
 
 export default [
@@ -25,7 +25,21 @@ export default [
   {
     files: ["soil-prescription/site/*.js"],
     languageOptions: { sourceType: "script", ecmaVersion: 2024, globals: browser },
-    rules: { ...base, "no-unused-vars": ["warn", { args: "none" }] },
+    rules: {
+      ...base,
+      "no-unused-vars": ["warn", { args: "none" }],
+      // 구형 브라우저(Safari 15 미만 등)에 없는 API는 쓰지 않는다.
+      "no-restricted-properties": ["error", { object: "Object", property: "hasOwn", message: "Object.hasOwn 대신 Object.prototype.hasOwnProperty.call" }],
+      "no-restricted-globals": ["error", { name: "structuredClone", message: "구형 브라우저에 없습니다" }],
+      "no-restricted-syntax": [
+        "error",
+        { selector: "CallExpression[callee.property.name='at']", message: "Array.prototype.at 대신 xs[xs.length - 1]" },
+        { selector: "CallExpression[callee.property.name='replaceAll']", message: "replaceAll 대신 replace(/…/g, …)" },
+        { selector: "CallExpression[callee.property.name='replaceChildren']", message: "replaceChildren 대신 innerHTML와 appendChild" },
+        { selector: "Property[key.name='behavior'][value.value='instant']", message: "scrollTo behavior 'instant'는 구형 Safari에서 예외" },
+        { selector: "Literal[regex.pattern=/\\(\\?<[=!]/]", message: "정규식 lookbehind 금지" },
+      ],
+    },
   },
   {
     files: ["tests/**/*.mjs", "*.mjs"],

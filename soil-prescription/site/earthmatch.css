@@ -3217,3 +3217,66 @@ footer .btn {
   font: inherit;
   cursor: pointer;
 }
+
+/* 좁은 화면의 주문 표: 행을 카드처럼 쌓아 금액이 스크롤 없이 보이게 한다.
+   표 의미는 role 속성으로 유지하고, 머리글 행은 화면에서만 숨긴다. */
+@media (max-width: 640px) {
+  .order-sheet .order-table {
+    font-size: 16px;
+  }
+  .order-table,
+  .order-table tbody,
+  .order-table tfoot,
+  .order-table tr,
+  .order-table th,
+  .order-table td {
+    display: block;
+  }
+  .order-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .order-table tr {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .order-table th[scope="row"] {
+    padding: 4px 0 8px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+  }
+  .order-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 0;
+    text-align: right;
+  }
+  .order-table td::before {
+    content: attr(data-label);
+    flex: none;
+    max-width: 50%;
+    color: var(--muted);
+    font-weight: 700;
+    text-align: left;
+  }
+  .order-table {
+    min-width: 0;
+  }
+  .order-table .mix {
+    min-width: 0;
+  }
+  .order-table .mix li {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+}

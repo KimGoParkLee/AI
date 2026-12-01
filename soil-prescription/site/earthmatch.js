@@ -115,7 +115,7 @@
       " · " +
       c.m2.toLocaleString("ko-KR") +
       "㎡ · " +
-      c.date.replaceAll("-", ".")
+      c.date.replace(/-/g, ".")
     );
   }
   function rangeRow(n, x) {
@@ -235,6 +235,22 @@
       );
     }).join("");
   }
+  // 처방에 필요한 값이 모자라면 읽은 개수와 빠진 항목을 알려 주고 입력 칸으로 가는 버튼을 붙인다.
+  function missingNote(pc) {
+    const m = C.missingRequired(caseCrop(pc.id), state.values[pc.id]);
+    if (!m) return "";
+    return (
+      '<p class="fine missing-note">' +
+      m.total +
+      "개 중 " +
+      m.read +
+      "개를 읽었습니다. 빠진 항목: " +
+      m.missing.map((x) => x.name).join(", ") +
+      '</p><button class="btn btn-ghost btn-sm" type="button" data-fill-missing="' +
+      pc.id +
+      '">빠진 수치 입력하기</button>'
+    );
+  }
   // 처방: 성분마다 '줄이세요 / 그대로 / 늘리세요'와 보낼 포대 수만 크게.
   // 처방: 성분마다 '줄이세요 / 그대로 / 늘리세요'와 보낼 포대 수만 크게.
   function planCards() {
@@ -254,7 +270,10 @@
         return (
           '<article class="senior-card">' +
           head +
-          '<p class="big-line">처방서를 올리면 처방이 나옵니다.</p></article>'
+          (state.slots[pc.id] === "done" && missingNote(pc)
+            ? '<p class="big-line">처방에 필요한 수치가 모자랍니다.</p>' + missingNote(pc)
+            : '<p class="big-line">처방서를 올리면 처방이 나옵니다.</p>') +
+          "</article>"
         );
       if (!(sqm(pc) > 0))
         return (
@@ -621,7 +640,9 @@
   function setParcels(list) {
     PARCELS.length = 0;
     list.forEach(function (p) {
-      PARCELS.push({ id: p.id, area: p.area, crop: crops.includes(p.crop) ? p.crop : "상추" });
+      const item = { id: p.id, area: p.area, crop: crops.includes(p.crop) ? p.crop : "상추" };
+      if (p.cropSet === true) item.cropSet = true; // 사용자가 직접 고른(또는 신청에서 온) 작물
+      PARCELS.push(item);
     });
   }
 
@@ -663,6 +684,10 @@
         return state.values[pc.id] && state.values[pc.id]._demo;
       })
     );
+  }
+  // 예시 값으로 계산하는 필지 id(데모 버튼이면 전부, 아니면 PDF·사진 예시가 들어간 필지)
+  function demoIds() {
+    return PARCELS.filter((pc) => FARM.crop === CASE_MODE || (state.values[pc.id] && state.values[pc.id]._demo)).map((pc) => pc.id);
   }
   function readingsOf(vals) {
     var out = {};
@@ -1138,16 +1163,18 @@
   // 쓰기 직전에 저장소를 다시 읽어 그 변경만 적용한다(다른 탭의 변경을 덮거나 지운 것을 되살리지 않도록).
   const requestKey = "earthmatch-requests-v3";
   const requests = loadClean(requestKey, C.sanitizeRequests);
-  let request = requests.at(-1);
+  const last = (xs) => xs[xs.length - 1]; // Array.prototype.at 대신(구형 브라우저)
+  let request = last(requests);
   let editingNo = null; // 수정 중인 신청 번호
   let currentView = "landing";
+  let pendingFocus = null; // '빠진 수치 입력하기'로 가는 필지
   let requestLock = false;
   let orderLock = false;
   function adoptRequests(list) {
     const keep = request && request.no;
     requests.length = 0;
     list.forEach((r) => requests.push(r));
-    request = requests.find((r) => r.no === keep) || requests.at(-1);
+    request = requests.find((r) => r.no === keep) || last(requests);
   }
   // change(list)가 false를 돌려주면 저장하지 않는다. 저장에 실패하면 메모리도 바꾸지 않는다.
   function mutateRequests(change) {
@@ -1202,7 +1229,9 @@
   // 같은 필지에 표준시비량대로 줄 때와 검정 처방대로 줄 때의 성분량·비료값(단비 기준)을 비교한다.
   // 면적이 0이거나 포가 0개인 필지는 주문에서 뺀다.
   function quote(scope) {
-    return C.computeQuote(rowsFor(scope), prices);
+    // 첫 화면의 예시 숫자는 내가 바꾼 가격과 상관없이 기본 가격(농협 판매가) 기준이다.
+    const fixed = scope === "hero" || scope === "example";
+    return C.computeQuote(rowsFor(scope), fixed ? C.defaultPrices() : prices);
   }
   function difference(q) {
     const delta = q.saved; // 화면에 보이는 두 금액(표준시비량 값, 결제 금액)의 차
@@ -1344,7 +1373,7 @@
       );
     };
     const rows = COMPONENTS.map((n, i) =>
-      line(n.html, q.std[i], q.rec[i], (q.std[i] - q.rec[i]) * q.unit[i]),
+      line(n.html, q.std[i], q.rec[i], q.componentSaved[i]),
     ).join("");
     const total = line(
       "합계",
@@ -1440,36 +1469,36 @@
     const rows = q.items
       .map(
         (r) =>
-          '<tr><th scope="row">' +
+          '<tr role="row"><th scope="row" role="rowheader">' +
           esc(r.name) +
           ' <span class="unit">' +
           esc(r.crop) +
           " · " +
           fmt(sqm(r), 0) +
-          "㎡</span></th><td>" +
+          '㎡</span></th><td role="cell" data-label="들어가는 성분">' +
           mixList(
             r.plan.rates.map((x) => (x * sqm(r)) / 1000),
             STANDARD[r.crop].rates.map((x) => (x * sqm(r)) / 1000),
           ) +
-          "</td><td>" +
+          '</td><td role="cell" data-label="맞춤 비료 ' + formatKg(q.packKg) + 'kg">' +
           r.bags +
           '포 <span class="unit">(' +
           formatKg(r.kg) +
-          "kg)</span></td><td>" +
+          'kg)</span></td><td role="cell" data-label="금액">' +
           money(r.price) +
           "</td></tr>",
       )
       .join("");
     return (
-      '<div class="table-scroll" tabindex="0" role="region" aria-label="주문 상품 표"><table class="order-table"><thead><tr><th>필지</th><th>들어가는 성분</th><th>맞춤 비료 ' +
+      '<div class="table-scroll" tabindex="0" role="region" aria-label="주문 상품 표"><table class="order-table" role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader">필지</th><th role="columnheader">들어가는 성분</th><th role="columnheader">맞춤 비료 ' +
       formatKg(q.packKg) +
-      "kg</th><th>금액</th></tr></thead><tbody>" +
+      'kg</th><th role="columnheader">금액</th></tr></thead><tbody role="rowgroup">' +
       rows +
-      '</tbody><tfoot><tr><th scope="row">합계</th><td>' +
+      '</tbody><tfoot role="rowgroup"><tr role="row"><th scope="row" role="rowheader">합계</th><td role="cell" data-label="들어가는 성분">' +
       mixList(q.rec, q.std) +
-      "</td><td>" +
+      '</td><td role="cell" data-label="맞춤 비료 ' + formatKg(q.packKg) + 'kg">' +
       q.bags +
-      "포</td><td>" +
+      '포</td><td role="cell" data-label="금액">' +
       money(q.orderTotal) +
       '</td></tr></tfoot></table></div><dl class="order-total"><div><dt>상품 금액</dt><dd>' +
       money(q.orderTotal) +
@@ -1584,11 +1613,12 @@
     if (!q) return;
     orderLock = true;
     const demo = isDemo();
+    const demoSet = demoIds();
     let order = null;
     const result = mutateOrders((s) => {
       normalizeOrders(s);
       order = {
-        no: C.makeNo("EM-" + isoDay(0).replaceAll("-", ""), s.history.map((o) => o.no)),
+        no: C.makeNo("EM-" + isoDay(0).replace(/-/g, ""), s.history.map((o) => o.no)),
         total: q.orderTotal,
         method: d.method,
         date: d.date,
@@ -1603,6 +1633,7 @@
           bags: r.bags,
           price: r.price,
           packKg: r.packKg,
+          ...(demoSet.indexOf(r.id) >= 0 ? { demo: true } : {}),
         })),
         paidAt: new Date().toISOString(),
       };
@@ -1627,7 +1658,13 @@
     return normalizeOrders({ history: orderStore.history.slice(), last: orderStore.last }).history;
   }
   const DEMO_WARNING = "예시 값으로 계산했습니다. 내 밭의 검정값이 아닙니다.";
-  const demoNote = () => '<p class="demo-warn" role="note">' + DEMO_WARNING + "</p>";
+  // 일부 필지만 예시면 그 필지 이름을 밝히고, 전부 예시면 기존 문구를 쓴다. names는 이미 esc된 이름들이다.
+  const demoText = (names, total) => (names.length && names.length < total ? names.join("·") + "는 " : "") + DEMO_WARNING;
+  const demoNote = (o) => {
+    const flagged = o && o.items ? o.items.filter((i) => i.demo) : [];
+    const names = flagged.length && flagged.length < o.items.length ? flagged.map(itemName) : [];
+    return '<p class="demo-warn" role="note">' + demoText(names, names.length + 1) + "</p>";
+  };
   function renderOrders() {
     const list = orderHistory();
     if (!list.length)
@@ -1646,7 +1683,7 @@
           const canDelete = o.cancelled || arrived;
           return (
             "<li>" +
-            (o.demo ? demoNote() : "") +
+            (o.demo ? demoNote(o) : "") +
             '<details class="order-card"' +
             (i === 0 ? " open" : "") +
             '><summary><span class="order-no">' +
@@ -1724,7 +1761,7 @@
     return (
       '<div class="paid-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
       '<div class="view-head"><h1>결제가 완료되었습니다</h1><p class="lead">처방대로 배합한 맞춤 비료를 필지 이름을 붙인 포대로 보내 드립니다. 포대에 적힌 필지에 그대로 뿌리면 됩니다.</p></div>' +
-      (o.demo ? demoNote() : "") +
+      (o.demo ? demoNote(o) : "") +
       '<dl class="paid-meta"><div><dt>주문번호</dt><dd>' +
       esc(o.no) +
       "</dd></div><div><dt>결제 금액</dt><dd>" +
@@ -1791,7 +1828,11 @@
     }
     renderPrices();
     const demo = isDemo();
-    each("[data-demo-warn]", (el) => (el.hidden = !demo));
+    const names = demoIds().map((id) => pname(id));
+    each("[data-demo-warn]", (el) => {
+      el.hidden = !demo;
+      el.textContent = demoText(names, PARCELS.length);
+    });
     document.getElementById("last-request").hidden = !request;
     document.querySelector('[data-view="prescription"] a[href="#order"]').hidden = !quote("farm");
     checkOrder();
@@ -1917,7 +1958,7 @@
   }
   function renderApplied() {
     const holder = document.getElementById("applied");
-    const r = requests.at(-1);
+    const r = last(requests);
     if (!r || r.cancelled) {
       holder.innerHTML =
         '<div class="view-head"><h1>신청한 내역이 없습니다</h1></div><a class="btn btn-primary btn-lg" href="#agency">무료 대리검정 신청</a>';
@@ -2105,7 +2146,7 @@
       let created = null;
       const result = mutateRequests((list) => {
         created = {
-          no: C.makeNo("EM-R-" + isoDay(0).replaceAll("-", ""), list.map((r) => r.no)),
+          no: C.makeNo("EM-R-" + isoDay(0).replace(/-/g, ""), list.map((r) => r.no)),
           province: FARM.province,
           place: FARM.place,
           name,
@@ -2223,7 +2264,7 @@
         FARM.crop = MIXED;
         FARM.province = request.province;
         FARM.place = request.place;
-        setParcels(request.parcels);
+        setParcels(request.parcels.map((p) => ({ ...p, cropSet: true }))); // 신청한 작물은 사용자가 적은 것
         state.values = {};
         state.slots = {};
         state.files = {};
@@ -2299,6 +2340,13 @@
       if (currentView === "paid") document.querySelector('[data-render="paid"]').innerHTML = renderPaid();
       document.getElementById("last-request").hidden = !request;
     });
+    document.addEventListener("click", (e) => {
+      const button = e.target.closest("[data-fill-missing]");
+      if (!button) return;
+      pendingFocus = button.dataset.fillMissing;
+      if (location.hash === "#result") route();
+      else location.hash = "result";
+    });
     // 카드 밖에 파일을 놓으면 브라우저가 그 파일을 열어 버린다. 막아 둔다.
     const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf("Files") >= 0;
     window.addEventListener("dragover", (e) => {
@@ -2336,11 +2384,6 @@
     '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14.5l2 2 4-4"/></svg>';
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // 그 작물의 예시 검정값. PDF·사진은 이 데모에서 글자를 읽지 못해 이 값으로 채운다.
-  function exampleValues(crop) {
-    const c = Object.values(CASES).find((x) => x.crop === crop);
-    return c ? { ...c.values } : {};
-  }
   function rangeGuide(crop) {
     return (
       "<dl>" +
@@ -2489,6 +2532,7 @@
         drop +
         (state.errors[pc.id] ? '<p class="fine upload-error" role="alert">' + esc(state.errors[pc.id]) + "</p>" : "") +
         read +
+        (s === "done" ? missingNote(pc) : "") +
         "</article>"
       );
     }).join("");
@@ -2618,9 +2662,10 @@
     if (!pc || state.files[id] !== pending) return;
     // PDF·사진은 이 데모에서 글자를 읽지 못한다. 필지 순서대로 예시 처방서(상추·벼·고구마)를 읽은 것으로 하고 예시임을 표시한다.
     if (check.kind !== "text") {
-      const ex = EXAMPLE_FARM.parcels[PARCELS.indexOf(pc) % EXAMPLE_FARM.parcels.length];
-      found = { crop: ex.crop, m2: sqm(ex) };
-      vals = { ...exampleValues(ex.crop) };
+      // 사용자가 적은 면적과 고른 작물은 덮지 않는다(안 적었으면 필지 순서대로 예시 작물·면적).
+      const ex = C.exampleFor(pc, PARCELS.indexOf(pc));
+      found = { crop: ex.crop, m2: ex.m2 };
+      vals = ex.values;
       demo = true;
     }
     if (found.crop) pc.crop = found.crop;
@@ -2739,6 +2784,7 @@
       return false;
     }
     pc.crop = crop;
+    pc.cropSet = true;
     unmarkFound(id, "crop");
     // 작물별 추천량(rn·rp·rk)은 그 작물의 것이므로 비운다.
     const vals = state.values[id];
@@ -2773,7 +2819,7 @@
     const used = ids();
     const next = PARCEL_IDS.split("").find((c) => !used.includes(c));
     const list = PARCELS.slice();
-    list.push({ id: next, area: 0, crop: PARCELS.at(-1)?.crop || "상추" });
+    list.push({ id: next, area: 0, crop: (PARCELS[PARCELS.length - 1] || {}).crop || "상추" });
     list.sort((a, b) => (a.id < b.id ? -1 : 1));
     setParcels(list);
     state.values[next] = {};
@@ -2961,14 +3007,15 @@
         : "");
   }
   function syncFarmFields() {
-    provinceEl.replaceChildren(...Object.keys(DISTRICTS).map((x) => new Option(x, x)));
+    // Element.replaceChildren 대신(구형 브라우저)
+    const fill = (select, values) => {
+      select.innerHTML = "";
+      values.forEach((x) => select.appendChild(new Option(x, x)));
+    };
+    fill(provinceEl, Object.keys(DISTRICTS));
     provinceEl.value = FARM.province;
     const districts = DISTRICTS[FARM.province];
-    placeEl.replaceChildren(
-      ...Array.from(new Set([...districts, FARM.place]))
-        .filter(Boolean)
-        .map((x) => new Option(x, x)),
-    );
+    fill(placeEl, Array.from(new Set([...districts, FARM.place])).filter(Boolean));
     placeEl.value = FARM.place;
   }
   function parcelsChanged() {
@@ -3053,7 +3100,17 @@
       heading.setAttribute("tabindex", "-1");
       heading.focus({ preventScroll: true });
     }
-    window.scrollTo({ top: 0, behavior: "instant" });
+    window.scrollTo(0, 0);
+    if (view === "result" && pendingFocus) focusMissing();
+  }
+  // 분석 화면의 '검정 수치 확인·고치기'를 열고 그 필지의 첫 빈 칸에 포커스를 둔다.
+  function focusMissing() {
+    const id = pendingFocus;
+    pendingFocus = null;
+    const m = C.missingRequired(caseCrop(id), state.values[id]);
+    document.getElementById("inputs-card").open = true;
+    const input = document.querySelector('input[data-p="' + id + '"][data-k="' + (m ? m.missing[0].key : "ph") + '"]');
+    if (input) input.focus();
   }
   window.addEventListener("hashchange", route);
 

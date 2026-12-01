@@ -587,7 +587,53 @@
     // 화면에 보이는 두 금액(표준시비량 값, 결제 금액)과 그 차이. 절감액은 표시된 금액의 차다.
     result.oldShown = Math.round(result.oldTotal);
     result.saved = result.oldShown - result.orderTotal;
+    // 성분별 절감액은 정수로 나눠(최대 잔여법) 합이 절감액과 정확히 같다.
+    result.componentSaved = allocateInts(
+      [0, 1, 2].map(function (i) { return (std[i] - rec[i]) * unit[i]; }),
+      result.saved,
+    );
     return result;
+  }
+
+  // 합계(total)를 정수로 나눠 values의 비율대로 배분한다(최대 잔여법). 합은 항상 total과 정확히 같다.
+  function allocateInts(values, total) {
+    var n = values.length;
+    var sumValues = values.reduce(function (a, b) { return a + b; }, 0);
+    var quotas = values.map(function (v) {
+      return Math.abs(sumValues) < 1 ? total / n : (v * total) / sumValues;
+    });
+    var out = quotas.map(Math.floor);
+    var rest = total - out.reduce(function (a, b) { return a + b; }, 0);
+    var order = quotas
+      .map(function (q, i) { return { i: i, frac: q - Math.floor(q) }; })
+      .sort(function (a, b) { return b.frac - a.frac || a.i - b.i; });
+    for (var k = 0; k < order.length && rest > 0; k++, rest--) out[order[k].i] += 1;
+    if (rest !== 0) out[0] += rest; // 부동소수점 오차 보정(합을 맞춘다)
+    return out;
+  }
+  function defaultPrices() {
+    var out = {};
+    priceFields.forEach(function (f) { out[f.key] = f.value; });
+    return out;
+  }
+  // 처방에 꼭 필요한 값. 추천량 3개가 다 있으면 필요 없다.
+  var REQUIRED = { 상추: ["ph", "ec", "om", "p", "k", "ca", "mg"], 벼: ["om", "p", "k"], 고구마: ["p", "k"] };
+  function missingRequired(crop, vals) {
+    var keys = REQUIRED[crop];
+    vals = vals || {};
+    if (!keys || COMPONENTS.every(function (n) { return present(vals[n.key]); })) return null;
+    var names = {};
+    LETTUCE.forEach(function (n) { names[n.key] = n.name; });
+    var missing = keys.filter(function (k) { return !present(vals[k]); }).map(function (k) { return { key: k, name: names[k] }; });
+    return missing.length ? { total: keys.length, read: keys.length - missing.length, missing: missing } : null;
+  }
+  // PDF·사진을 읽지 못하는 데모의 예시. 사용자가 적은 면적과 고른 작물(cropSet)은 덮지 않는다.
+  function exampleFor(pc, index) {
+    var cases = Object.keys(CASES).map(function (k) { return CASES[k]; });
+    var byIndex = cases[index % cases.length];
+    var chosen = pc.cropSet === true && crops.indexOf(pc.crop) >= 0 ? pc.crop : null;
+    var base = chosen ? cases.find(function (c) { return c.crop === chosen; }) : byIndex;
+    return { crop: base.crop, m2: pc.area > 0 ? sqm(pc) : base.m2, values: Object.assign({}, base.values) };
   }
 
   /* ---------- 숫자 · 글 읽기 ---------- */
@@ -601,16 +647,18 @@
     return null;
   }
   var TEXT_LINE_MAX = 300;
+  // 단위는 공백을 없애고 소문자로 맞춘 뒤 비교한다(ppm = mg/kg, cmol 표기는 여러 가지).
+  var CMOL = ["cmolc/kg", "cmol⁺/kg", "cmol+/kg", "cmol/kg", "cmol(+)/kg"];
   var UNIT_OK = {
     ph: ["1:5"],
-    ec: ["dS/m"],
+    ec: ["ds/m"],
     om: ["g/kg"],
-    n: ["mg/kg"],
-    si: ["mg/kg"],
-    p: ["mg/kg"],
-    k: ["cmolc/kg", "cmol⁺/kg"],
-    ca: ["cmolc/kg", "cmol⁺/kg"],
-    mg: ["cmolc/kg", "cmol⁺/kg"],
+    n: ["mg/kg", "ppm"],
+    si: ["mg/kg", "ppm"],
+    p: ["mg/kg", "ppm"],
+    k: CMOL,
+    ca: CMOL,
+    mg: CMOL,
   };
   var LABEL_NAMES = {
     pH: "ph", EC: "ec", 유기물: "om", 유효인산: "p", 칼륨: "k", 칼리: "k", 칼슘: "ca", 마그네슘: "mg",
@@ -663,11 +711,11 @@
     // 한 줄에 항목 하나: 이름: 값 단위
     lines.forEach(function (raw) {
       if (raw.length > TEXT_LINE_MAX) return;
-      var pair = raw.trim().match(/^([^:=\t]+?)\s*[:=\t]\s*(\d[\d,]*(?:\.\d+)?|\.\d+)\s*(.*?)$/);
+      var pair = raw.trim().match(/^([^:：=\t]+?)\s*[:：=\t]\s*(\d[\d,]*(?:\.\d+)?|\.\d+)\s*(.*?)$/);
       if (!pair || !Object.prototype.hasOwnProperty.call(LABEL_NAMES, pair[1])) return;
       var key = LABEL_NAMES[pair[1]];
       var unit = pair[3].trim();
-      var canonical = unit.replace(/\s/g, "").replace("1,000", "1000");
+      var canonical = unit.replace(/\s/g, "").toLowerCase().replace("1,000", "1000");
       if (COMPONENTS.some(function (n) { return n.key === key; })) {
         if (["kg/10a", "kg/1000㎡", "kg/1000m²"].indexOf(canonical) < 0) return;
       } else if (unit) {
@@ -737,7 +785,7 @@
     var labelled = null;
     text.split(/\r?\n/).some(function (line) {
       if (line.length > TEXT_LINE_MAX) return false;
-      var m = /^\s*(?:작물|작목|재배작물)\s*[:=\t]\s*(.*)$/.exec(line);
+      var m = /^\s*(?:작물|작목|재배작물)\s*[:：=\t]\s*(.*)$/.exec(line);
       if (m) labelled = m[1];
       return Boolean(m);
     });
@@ -746,9 +794,9 @@
     var candidates = [];
     var field = text.match(new RegExp("\\((?:밭|논)\\)\\s+" + NUM));
     if (field) candidates.push(parseNumber(field[1]));
-    var m2 = text.match(new RegExp("(?:면적|필지\\s*면적)[ \\t]*[:=\\t ][ \\t]*" + NUM + "[ \\t]*(?:㎡|m²|m2)"));
+    var m2 = text.match(new RegExp("(?:면적|필지\\s*면적)[ \\t]*[:：=\\t ][ \\t]*" + NUM + "[ \\t]*(?:㎡|m²|m2)"));
     if (m2) candidates.push(parseNumber(m2[1]));
-    var py = text.match(new RegExp("(?:면적|필지\\s*면적)[ \\t]*[:=\\t ][ \\t]*" + NUM + "[ \\t]*평"));
+    var py = text.match(new RegExp("(?:면적|필지\\s*면적)[ \\t]*[:：=\\t ][ \\t]*" + NUM + "[ \\t]*평"));
     if (py) {
       var pv = parseNumber(py[1]);
       candidates.push(pv === null ? null : pv * M2_PER_PYEONG);
@@ -887,6 +935,7 @@
         return drop(rep);
       var crop = crops.indexOf(p.crop) >= 0 ? p.crop : crops.indexOf(legacyCrop) >= 0 ? legacyCrop : "상추";
       var item = { id: p.id, area: p.area, crop: crop };
+      if (p.cropSet === true) item.cropSet = true;
       if (p.stage !== undefined) item.stage = Number.isInteger(p.stage) && p.stage >= 0 && p.stage <= 3 ? p.stage : 0;
       if (isObj(p.report)) item.report = sanitizeReadings(p.report);
       out.push(item);
@@ -966,14 +1015,16 @@
     var items = [];
     o.items.forEach(function (r) {
       if (!isObj(r) || !Number.isFinite(r.bags) || r.bags < 0 || !Number.isFinite(r.price) || r.price < 0) return drop(rep);
-      items.push({
+      var entry = {
         id: text(r.id, 4),
         name: text(r.name, 40),
         crop: text(r.crop, 20),
         bags: Math.round(r.bags),
         price: r.price,
         packKg: Number.isFinite(r.packKg) && r.packKg > 0 ? r.packKg : 10,
-      });
+      };
+      if (r.demo === true) entry.demo = true;
+      items.push(entry);
     });
     var out = {
       no: o.no,
@@ -1019,7 +1070,7 @@
     present: present, sqm: sqm, status: status, word: word, fmt: fmt, formatKg: formatKg, rangeText: rangeText, sum: sum,
     measurements: measurements, rangeRule: rangeRule, soilRecommendation: soilRecommendation, seasonalPlan: seasonalPlan,
     packCount: packCount, validPrice: validPrice, pricesValid: pricesValid, costPerKg: costPerKg, itemPrice: itemPrice,
-    computeQuote: computeQuote, parseNumber: parseNumber, parseTextReport: parseTextReport, readCropArea: readCropArea,
+    computeQuote: computeQuote, allocateInts: allocateInts, defaultPrices: defaultPrices, missingRequired: missingRequired, exampleFor: exampleFor, parseNumber: parseNumber, parseTextReport: parseTextReport, readCropArea: readCropArea,
     validReading: validReading, limitText: limitText, validAreaM2: validAreaM2, checkUpload: checkUpload, decodeText: decodeText,
     isRealDate: isRealDate, isoDate: isoDate, makeNo: makeNo, validNo: validNo,
     sanitizeValues: sanitizeValues, sanitizeValueSet: sanitizeValueSet, sanitizeParcels: sanitizeParcels,
