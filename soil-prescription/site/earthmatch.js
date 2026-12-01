@@ -351,6 +351,7 @@
   var crops = ["고구마", "상추", "벼"];
   // The attachment contains two summaries and one full open-field lettuce report.
   const CASE_MODE = "수원 농가 사례";
+  const MIXED = "필지별";
   const M2_PER_PYEONG = 400 / 121;
   const CASES = {
     A: {
@@ -427,8 +428,14 @@
   const blendFraction = 0.4; // Quote assumption: made-to-order ratio, 40% total N + P₂O₅ + K₂O.
   const present = (x) => Number.isFinite(x) && x >= 0;
   const sqm = (pc) => Math.round(pc.area * M2_PER_PYEONG);
+  // 작물은 필지마다 따로 정한다. FARM.crop은 '데모(CASE_MODE)'인지 '내 농가(MIXED)'인지만 나타낸다.
   function caseCrop(id, target = FARM.crop) {
-    return target === CASE_MODE ? CASES[id]?.crop || "추가 필지" : target;
+    if (target === CASE_MODE) return CASES[id]?.crop || "상추";
+    if (target === MIXED) return PARCELS.find((p) => p.id === id)?.crop || "상추";
+    return target;
+  }
+  function cropsLabel() {
+    return [...new Set(PARCELS.map((p) => caseCrop(p.id)))].join("·");
   }
 
   /* ---------- 근거 자료 (화면의 '산정 근거'에 그대로 나온다) ---------- */
@@ -553,9 +560,6 @@
       kg: seasonalPlan(pc, caseValues(pc.id, CASE_MODE), caseCrop(pc.id, CASE_MODE))?.kg,
     }));
   }
-  function fieldLabel(pc) {
-    return pc.id + (FARM.crop === CASE_MODE ? " 농가 · " : " 필지 · ") + caseCrop(pc.id);
-  }
   function recordCaption(id) {
     const c = CASES[id];
     return (
@@ -598,114 +602,143 @@
       '%"></i></div></div></div>'
     );
   }
-  function fieldResults() {
-    return (
-      PARCELS.map((pc) => {
-        const vals = state.values[pc.id];
-        const metrics = measurements(caseCrop(pc.id));
-        const known = (metrics.length ? metrics : LETTUCE).filter((n) => present(vals[n.key]));
-        const flagged = known.filter((n) => status(n, vals[n.key]) !== "ok").length;
-        const summary =
-          metrics.length && known.length
-            ? "검정 " + known.length + "개 항목 중 기준을 벗어난 항목 " + flagged + "개"
-            : "검정서 확인";
-        let chart = "";
-        if (metrics.length && known.length)
-          chart =
-            '<div class="tracks compact">' +
-            known.map((n) => rangeRow(n, vals[n.key])).join("") +
-            "</div>";
-        else if (COMPONENTS.every((n) => present(vals[n.key]))) {
-          const largest = Math.max(1, ...COMPONENTS.map((n) => vals[n.key]));
-          chart =
-            '<div class="recommend-chart"><p>검정서 추천 성분량 · kg/1,000㎡</p>' +
-            COMPONENTS.map(
-              (n) =>
-                '<div class="count-line"><span>' +
-                n.name +
-                '</span><div class="count-rail" aria-hidden="true"><i style="width:' +
-                (vals[n.key] / largest) * 100 +
-                '%"></i></div><strong>' +
-                formatKg(vals[n.key]) +
-                "kg</strong></div>",
-            ).join("") +
-            "</div>";
-        }
-        const note = !known.length
-          ? "검정서의 측정값을 입력해 주세요."
-          : metrics.length
-            ? ""
-            : known.map((n) => n.name + " " + fmt(vals[n.key], n.d) + " " + n.unit).join(" · ");
-        return (
-          '<details class="field-reading"' +
-          (pc === PARCELS[0] ? " open" : "") +
-          "><summary><strong>" +
-          fieldLabel(pc) +
-          "</strong><span>" +
-          summary +
-          "</span></summary>" +
-          (FARM.crop === CASE_MODE && CASES[pc.id] && !vals._own
-            ? '<p class="fine">' + recordCaption(pc.id) + "</p>"
-            : "") +
-          (note ? '<p class="fine">' + note + "</p>" : "") +
-          chart +
-          (FARM.crop === CASE_MODE && pc.id === "B" && !vals._own
-            ? '<p class="fine">이 검정서에는 유효규산 측정값이 없습니다.</p>'
-            : "") +
-          "</details>"
-        );
-      }).join("")
-    );
+  // 화면에 보이는 필지 이름: 목록 안 순서대로 '필지 1, 필지 2 …' (안쪽 키 A·B·C는 그대로 둔다).
+  function pname(id, list = PARCELS) {
+    const i = list.findIndex((p) => p.id === id);
+    return "필지 " + (i >= 0 ? i + 1 : PARCEL_IDS.indexOf(id) + 1);
   }
+  function fieldLabel(pc) {
+    return pname(pc.id) + " · " + caseCrop(pc.id);
+  }
+  const pyeongText = (pc) => fmt(pc.area, 0) + "평";
+  // 어르신이 읽기 쉬운 이름과 말
+  const EASY_NAME = {
+    ph: "산도(pH)",
+    ec: "염류(EC)",
+    om: "유기물",
+    p: "인산",
+    k: "칼륨",
+    ca: "칼슘",
+    mg: "마그네슘",
+  };
+  function easyWord(n, s) {
+    if (n.key === "ph") return s === "over" ? "높아요" : s === "low" ? "낮아요" : "알맞아요";
+    return s === "over" ? "많아요" : s === "low" ? "부족해요" : "알맞아요";
+  }
+  // 막대 하나를 '부족 | 알맞음 | 많음' 세 칸으로 나누고 내 밭 값 위치에 핀을 꽂는다.
+  function gaugePos(n, x) {
+    if (x < n.min) return Math.max(3, (x / (n.min || 1)) * 33.3);
+    if (x <= n.max) return 33.3 + ((x - n.min) / (n.max - n.min || 1)) * 33.3;
+    return Math.min(97, 66.7 + Math.min(1, (x - n.max) / (n.max * 2 || 1)) * 33.3);
+  }
+  function fieldResults() {
+    return PARCELS.map((pc) => {
+      const vals = state.values[pc.id] || {};
+      const crop = caseCrop(pc.id);
+      const known = measurements(crop).filter((n) => present(vals[n.key]));
+      const head =
+        '<h2 class="big-title">' +
+        pname(pc.id) +
+        " · " +
+        crop +
+        " <small>" +
+        pyeongText(pc) +
+        "</small></h2>";
+      if (!known.length)
+        return (
+          '<section class="senior-card">' +
+          head +
+          '<p class="big-line">검정 수치가 없습니다. 처방서를 다시 올려 주세요.</p></section>'
+        );
+      const group = (s) => known.filter((n) => status(n, vals[n.key]) === s).map((n) => EASY_NAME[n.key]);
+      const line = (cls, label, names) =>
+        names.length
+          ? '<p class="say ' + cls + '"><b>' + label + "</b> " + names.join(", ") + "</p>"
+          : "";
+      const gauges = known
+        .map((n) => {
+          const x = vals[n.key];
+          const s = status(n, x);
+          return (
+            '<div class="gauge ' +
+            s +
+            '"><div class="g-name">' +
+            EASY_NAME[n.key] +
+            '<small>내 밭 ' +
+            fmt(x, n.d) +
+            " · 알맞은 범위 " +
+            rangeText(n) +
+            '</small></div><div class="g-bar" aria-hidden="true"><span class="z low">부족</span><span class="z ok">알맞음</span><span class="z over">많음</span><i class="g-pin" style="left:' +
+            gaugePos(n, x) +
+            '%"></i></div><div class="g-word">' +
+            easyWord(n, s) +
+            "</div></div>"
+          );
+        })
+        .join("");
+      return (
+        '<section class="senior-card">' +
+        head +
+        '<div class="says">' +
+        line("over", "많은 것", group("over")) +
+        line("low", "부족한 것", group("low")) +
+        line("ok", "알맞은 것", group("ok")) +
+        '</div><div class="gauges">' +
+        gauges +
+        "</div></section>"
+      );
+    }).join("");
+  }
+  // 처방: 성분마다 '줄이세요 / 그대로 / 늘리세요'와 보낼 포대 수만 크게.
   function planCards() {
     return PARCELS.map((pc) => {
       const crop = caseCrop(pc.id);
       const plan = seasonalPlan(pc, state.values[pc.id], crop);
       const std = STANDARD[crop]?.rates;
       const head =
-        '<header class="rx-head"><h3>' +
-        fieldLabel(pc) +
-        "</h3><span>" +
-        fmt(sqm(pc), 0) +
-        "㎡</span></header>";
-      if (!plan)
+        '<h2 class="big-title">' +
+        pname(pc.id) +
+        " · " +
+        crop +
+        " <small>" +
+        pyeongText(pc) +
+        "</small></h2>";
+      if (!plan || !std)
         return (
-          '<article class="rx rx-card">' +
+          '<article class="senior-card">' +
           head +
-          '<p class="pending">유기물·유효인산·칼륨 등 검정값을 입력하면 처방이 나옵니다.</p></article>'
+          '<p class="big-line">처방서를 올리면 처방이 나옵니다.</p></article>'
         );
-      const tiles = COMPONENTS.map((n, i) => {
-        const d = std ? plan.rates[i] - std[i] : 0;
-        const dir = Math.abs(d) < 0.05 ? "same" : d < 0 ? "down" : "up";
-        return (
-          '<div class="nut ' +
-          dir +
-          '"><span>' +
-          n.html +
-          "</span><strong>" +
-          formatKg(plan.rates[i]) +
-          "</strong><small>" +
-          (dir === "same" ? "표준과 같음" : (d < 0 ? "▼ " : "▲ ") + formatKg(Math.abs(d))) +
-          (std ? " · 표준 " + formatKg(std[i]) : "") +
-          "</small>" +
-          (plan.why ? "<em>" + plan.why[i] + "</em>" : "") +
-          "</div>"
-        );
-      }).join("");
-      const bags = packCount(plan.kg, prices.newKg);
+      const names = ["질소", "인산", "칼리"];
+      const rows = names
+        .map((name, i) => {
+          const r = plan.rates[i] / std[i];
+          const dir = r < 0.95 ? "down" : r > 1.05 ? "up" : "same";
+          const say = dir === "down" ? "줄이세요" : dir === "up" ? "늘리세요" : "그대로 주세요";
+          const arrow = dir === "down" ? "▼" : dir === "up" ? "▲" : "●";
+          return (
+            '<div class="do ' +
+            dir +
+            '"><span class="do-name">' +
+            name +
+            '</span><span class="do-say"><b>' +
+            arrow +
+            "</b> " +
+            say +
+            "</span><small>보통 주는 양의 " +
+            fmt(r * 100, 0) +
+            "%</small></div>"
+          );
+        })
+        .join("");
       return (
-        '<article class="rx rx-card">' +
+        '<article class="senior-card">' +
         head +
-        '<p class="rx-method">' +
-        plan.method +
-        " · kg/1,000㎡</p>" +
-        '<div class="nuts">' +
-        tiles +
-        '</div><div class="rx-foot"><span>이 필지에 줄 양</span><b>성분 ' +
-        formatKg(plan.nutrients) +
-        "kg · 맞춤 비료 10kg × " +
-        bags +
-        "포</b></div></article>"
+        '<div class="dos">' +
+        rows +
+        '</div><p class="bags-line">이 필지에 보낼 맞춤 비료 <b>10kg ' +
+        packCount(plan.kg, prices.newKg) +
+        "포대</b></p></article>"
       );
     }).join("");
   }
@@ -720,8 +753,8 @@
       '" data-k="' +
       n.key +
       '" aria-label="' +
-      pc.id +
-      " 필지 " +
+      pname(pc.id) +
+      " " +
       n.name +
       '" value="' +
       (present(value) ? value : "") +
@@ -808,37 +841,27 @@
   function landingAnalysis() {
     const a = ANALYSIS[analysisCase];
     const pct = (x) => Number(x.toFixed(2)).toLocaleString("ko-KR", { maximumFractionDigits: 2 }) + "%";
-    const nowRows = a.now
-      .map(
-        (r) =>
-          '<div class="optimal-row"><div class="optimal-head"><span>' +
-          r.label +
-          (r.label === "품질" ? ' <small class="quality-note">' + a.quality + "</small>" : "") +
-          "</span><strong>" +
-          pct(r.mid) +
-          '</strong></div><div class="optimal-rail" aria-hidden="true"><i class="optimal-mid" style="width:' +
-          r.mid +
-          '%"></i><b class="optimal-full"></b></div><p>보수적~낙관적 ' +
-          pct(r.high) +
-          "~" +
-          pct(r.low) +
-          "</p></div>",
-      )
-      .join("");
-    const gains = a.gain
-      .map(
-        (g) =>
-          '<div class="gain"><strong>+' +
-          pct(g.mid) +
-          "</strong><span>" +
-          g.label +
-          " 개선</span><small>" +
-          pct(g.low) +
-          "~" +
-          pct(g.high) +
-          "</small></div>",
-      )
-      .join("");
+    // 시나리오에서 수확량과 품질의 중간값이 같아 하나(수확량)로 보여 주고, 품질은 한 줄로 적는다.
+    const r = a.now[0];
+    const g = a.gain[0];
+    const yieldBlock =
+      '<div class="yield-block"><div class="optimal-row"><div class="optimal-head"><span>지금 수확량</span><strong>' +
+      pct(r.mid) +
+      '</strong></div><div class="optimal-rail" aria-hidden="true"><i class="optimal-mid" style="width:' +
+      r.mid +
+      '%"></i><b class="optimal-full"></b></div><p>최적 100 기준 · 보수적~낙관적 ' +
+      pct(r.high) +
+      "~" +
+      pct(r.low) +
+      '</p></div><div class="yield-gain"><span>토양을 맞추면</span><strong>+' +
+      pct(g.mid) +
+      "</strong><small>보수적~낙관적 " +
+      pct(g.low) +
+      "~" +
+      pct(g.high) +
+      '</small></div></div><p class="fine">품질(' +
+      a.quality +
+      ")도 수확량과 같은 폭으로 달라진다고 가정했습니다.</p>";
     // 비료 사용량은 처방 화면과 같은 계산(soilRecommendation · quote)으로 구한다.
     const c = CASES[analysisCase];
     const plan = seasonalPlan({ area: c.m2 / M2_PER_PYEONG }, c.values, c.crop);
@@ -878,11 +901,9 @@
       a.issue +
       "</b></span><span>핵심 가치 <b>" +
       a.value +
-      '</b></span></div><h3>최적 상태를 100으로 볼 때, 지금은</h3>' +
-      nowRows +
-      '<h3>토양을 최적으로 맞추면</h3><div class="gains">' +
-      gains +
-      "</div><h3>비료 사용량</h3>" +
+      "</b></span></div><h3>최적 상태 대비 수확량</h3>" +
+      yieldBlock +
+      "<h3>비료 사용량</h3>" +
       fert +
       '<p class="analysis-why">' +
       a.why +
@@ -926,20 +947,26 @@
     province: "경기도",
     place: "수원시 장안구",
     crop: CASE_MODE,
-    parcels: Object.entries(CASES).map(([id, c]) => ({ id, area: c.m2 / M2_PER_PYEONG })),
+    parcels: Object.entries(CASES).map(([id, c]) => ({
+      id,
+      area: c.m2 / M2_PER_PYEONG,
+      crop: c.crop,
+    })),
   };
   var PARCEL_IDS = "ABCDEF"; // 필지는 최대 6개
   var FARM = {
     province: EXAMPLE_FARM.province,
     place: EXAMPLE_FARM.place,
-    crop: "상추",
+    crop: MIXED,
   };
   var PARCELS = []; // 화면 전체가 이 배열을 그대로 참조하므로 내용만 바꾼다
   var FARMER_RATE = 13; // 예시 농가의 웃거름 사용량(kg/100평)
   var STANDARD_RATE = 11; // 표준 웃거름: 100평당 11kg
   var STORE_KEY = "pilji-values-v1";
-  var STEPS = ["upload", "result", "prescription", "order", "paid"];
-  var ROUTES = STEPS.concat(["example", "agency", "progress", "agency-cost"]);
+  // 진행 단계: ① 대리검정 신청(신청·진행) ② 처방서 올리기 ③ 분석 결과 ④ 필지별 처방 ⑤ 주문(주문서·결제 완료)
+  var STEPS = ["agency", "upload", "result", "prescription", "order"];
+  var STEP_OF = { agency: 0, applied: 0, progress: 0, upload: 1, result: 2, prescription: 3, order: 4, paid: 4 };
+  var ROUTES = Object.keys(STEP_OF).concat(["orders"]);
   var BY = {};
   NUTRIENTS.forEach(function (n) {
     BY[n.key] = n;
@@ -973,7 +1000,7 @@
     } catch (e) {}
   }
   function valuesKey() {
-    return FARM.crop === "마늘" ? STORE_KEY : "earthmatch-report-v2-" + FARM.crop;
+    return FARM.crop === "마늘" ? STORE_KEY : "earthmatch-report-v3-" + FARM.crop;
   }
   function saveValues() {
     saveJSON(valuesKey(), state.values);
@@ -997,7 +1024,7 @@
   function setParcels(list) {
     PARCELS.length = 0;
     list.forEach(function (p) {
-      PARCELS.push({ id: p.id, area: p.area });
+      PARCELS.push({ id: p.id, area: p.area, crop: crops.includes(p.crop) ? p.crop : "상추" });
     });
   }
 
@@ -1006,7 +1033,7 @@
     var ok =
       f &&
       typeof f.place === "string" &&
-      (f.crop === CASE_MODE || crops.includes(f.crop)) &&
+      (f.crop === CASE_MODE || f.crop === MIXED || crops.includes(f.crop)) &&
       Array.isArray(f.parcels) &&
       f.parcels.length >= 1 &&
       f.parcels.length <= PARCEL_IDS.length &&
@@ -1024,9 +1051,11 @@
         ? f.province
         : known || EXAMPLE_FARM.province;
       FARM.place = f.place === "서산" ? "서산시" : f.place;
-      FARM.crop = f.crop;
-      setParcels(f.parcels);
-    } else setParcels([{ id: "A", area: 0 }]);
+      // 예전 저장본(농가 전체에 작물 하나)은 그 작물을 모든 필지에 나눠 준다.
+      const legacy = crops.includes(f.crop) ? f.crop : null;
+      FARM.crop = f.crop === CASE_MODE ? CASE_MODE : MIXED;
+      setParcels(f.parcels.map((p) => ({ ...p, crop: p.crop || legacy })));
+    } else setParcels([{ id: "A", area: 0, crop: "상추" }]);
   })();
 
   var state = { values: {}, slots: {}, files: {} };
@@ -1046,7 +1075,7 @@
   })();
 
   function farmName() {
-    return FARM.province + " " + (FARM.place || "우리") + " " + FARM.crop + " 농가";
+    return FARM.province + " " + (FARM.place || "우리") + " " + cropsLabel() + " 농가";
   }
   /* ---------- Helpers ---------- */
   var LABEL = { over: "과잉", ok: "적정", low: "부족" };
@@ -1290,19 +1319,19 @@
           "%;top:" +
           (18 + i * 16) +
           'px" title="' +
-          pc.id +
-          " 필지 " +
+          pname(pc.id) +
+          " " +
           fmt(x, n.d) +
           " · " +
           word(n, s) +
           '">' +
-          pc.id +
+          (i + 1) +
           "</span>"
         );
       }).join("");
       var summary = PARCELS.map(function (pc) {
         var x = v(pc.id, n.key);
-        return pc.id + " " + fmt(x, n.d) + " " + word(n, status(n, x));
+        return pname(pc.id) + " " + fmt(x, n.d) + " " + word(n, status(n, x));
       }).join(", ");
       return (
         '<div class="track-row">' +
@@ -1433,8 +1462,8 @@
       return (
         '<article class="sum">' +
         '<div class="rx-top"><h3 style="font-family:var(--f-display);font-size:1.35rem">' +
-        pc.id +
-        ' 필지</h3><span class="data">' +
+        pname(pc.id) +
+        '</h3><span class="data">' +
         (FARM.crop === "마늘"
           ? fmt(pc.area, 0) + "평"
           : caseCrop(pc.id) + " · " + fmt(sqm(pc), 0) + "㎡") +
@@ -1457,12 +1486,29 @@
       return p.id;
     });
   }
+  // 랜딩 '예시' 숫자: A 농가(상추)의 검정 처방을 표준시비량과 비교한 결과.
+  function renderLandingExample() {
+    const q = quote("hero");
+    if (!q) return "";
+    const c = CASES.A;
+    const metrics = measurements(c.crop);
+    const off = metrics.filter((n) => status(n, c.values[n.key]) !== "ok").length;
+    const stdKg = sum(q.std);
+    const recKg = sum(q.rec);
+    const fig = (big, label) =>
+      '<div class="fig"><strong>' + big + "</strong><span>" + label + "</span></div>";
+    return (
+      fig(money(q.oldTotal - q.newTotal), "한 작기 비료값 절감") +
+      fig("−" + fmt(((stdKg - recKg) / stdKg) * 100, 0) + "%", "비료량 감소 (표준시비량 대비)") +
+      fig(metrics.length + "개 중 " + off + "개", "적정 범위를 벗어난 흙 속 양분")
+    );
+  }
   var RENDER = {
     thead: function () {
       return (
         "<tr><th>항목</th><th>적정 범위</th>" +
         PARCELS.map(function (p) {
-          return "<th>" + p.id + " 필지</th>";
+          return "<th>" + pname(p.id) + "</th>";
         }).join("") +
         "</tr>"
       );
@@ -1470,19 +1516,19 @@
     "landing-report": landingReport,
     "landing-analysis": landingAnalysis,
     "farm-title": function () {
-      if (FARM.crop === CASE_MODE) return "수원 농가 사례 · " + ids().join(" · ");
-      return esc(FARM.crop) + " · 필지 " + ids().join("·");
+      if (FARM.crop === CASE_MODE) return "수원 농가 사례 · " + PARCELS.map((p) => pname(p.id)).join(" · ");
+      return esc(cropsLabel()) + " · " + PARCELS.map((p) => pname(p.id)).join(" · ");
     },
     "agency-review": function () {
       return (
         "<strong>" +
         esc(farmName()) +
         "</strong> · " +
-        PARCELS.map((pc) => pc.id + " 필지 " + fmt(sqm(pc), 0) + "㎡").join(" / ")
+        PARCELS.map((pc) => pname(pc.id) + " " + fmt(sqm(pc), 0) + "㎡").join(" / ")
       );
     },
     "lane-order": function () {
-      return "각 줄 위에서부터 " + ids().join(" · ");
+      return "각 줄 위에서부터 " + PARCELS.map((p) => pname(p.id)).join(" · ");
     },
     report: renderReport,
     tracks: renderTracks,
@@ -1495,8 +1541,10 @@
     total: renderTotal,
     summary: renderSummary,
     "rx-hero": renderRxHero,
+    "landing-example": renderLandingExample,
     "order-items": renderOrderItems,
     paid: renderPaid,
+    orders: renderOrders,
   };
   // 성분 1kg 값은 단비 한 포 가격 ÷ (포 무게 × 성분 함량)으로 구한다. 기본값은 SOURCES의 농협 판매가.
   const priceFields = [
@@ -1532,16 +1580,25 @@
   priceFields.forEach((f) => {
     prices[f.key] = validPrice(f, savedPrices[f.key]) ? savedPrices[f.key] : f.value;
   });
-  const requestKey = "earthmatch-field-records-v2";
-  const requests = loadJSON(requestKey) || [];
+  // 무료 대리검정 신청 기록. 신청 하나에 진행 단계 하나(stage 0~3).
+  const requestKey = "earthmatch-requests-v3";
+  const requests = (loadJSON(requestKey) || []).filter((r) => r && Array.isArray(r.parcels) && r.no);
   let request = requests.at(-1);
-  const stages = ["신청서 작성", "시료 준비", "시료 제출", "검정서 수령"];
+  // 저희가 직접 흙을 뜨러 가므로 농가는 전화만 받으면 된다.
+  const stages = ["신청 완료", "흙 뜨러 방문", "농업기술센터 검정", "처방서 도착"];
   const directions = [
-    "필지별로 흙을 나눠 담고 봉투에 필지 이름을 적으세요.",
-    "시료를 제출한 뒤 제출 사실을 기록하세요.",
-    "검정서를 받으면 수령 여부를 기록하세요.",
-    "검정서의 추천 성분량을 입력하면 구매 비용을 확인할 수 있습니다.",
+    "2~3일 안에 전화 드려 흙 뜨러 갈 날을 정합니다.",
+    "약속한 날 저희가 밭에 가서 필지마다 흙을 떠 옵니다. 가기 전날 한 번 더 전화 드립니다.",
+    "농업기술센터에서 흙을 검정하고 있습니다. 보통 1~2주 걸립니다.",
+    "처방서가 나왔습니다. 아래 버튼을 누르면 바로 비료 추천을 받을 수 있습니다.",
   ];
+  // 단계별로 저희가 언제 연락드리는지.
+  const contacts = [
+    ["신청 후 2~3일 안에", "전화로 흙 뜨러 갈 날을 정합니다"],
+    ["흙 뜨러 가기 전날", "전화로 한 번 더 알려 드립니다"],
+    ["검정 결과가 나오면", "문자로 알려 드립니다"],
+  ];
+  const stageOf = (r) => Math.min(r.stage || 0, stages.length - 1);
   const money = (n) => Math.round(n).toLocaleString("ko-KR") + "원";
 
   function rowsFor(scope) {
@@ -1549,7 +1606,7 @@
       const rows = EXAMPLE_FARM.parcels.map((pc) => {
         const crop = caseCrop(pc.id, CASE_MODE);
         const plan = seasonalPlan(pc, caseValues(pc.id, CASE_MODE), crop);
-        return { ...pc, crop, plan, kg: plan?.kg };
+        return { ...pc, name: pname(pc.id, EXAMPLE_FARM.parcels), crop, plan, kg: plan?.kg };
       });
       return scope === "hero" ? rows.filter((r) => r.id === "A") : rows;
     }
@@ -1558,12 +1615,12 @@
         .filter((p) => p.stage === 3)
         .map((p) => {
           const plan = receiptPlan(p);
-          return { ...p, crop: caseCrop(p.id, request.crop), plan, kg: plan?.kg };
+          return { ...p, name: pname(p.id, request.parcels), crop: p.crop || caseCrop(p.id, request.crop), plan, kg: plan?.kg };
         });
     return PARCELS.map((pc) => {
       const crop = caseCrop(pc.id);
       const plan = seasonalPlan(pc, state.values[pc.id], crop);
-      return { ...pc, crop, plan, kg: plan?.kg };
+      return { ...pc, name: pname(pc.id), crop, plan, kg: plan?.kg };
     });
   }
   function packCount(kg, pack) {
@@ -1747,63 +1804,42 @@
   function itemPrice(r, unit) {
     return sum(r.plan.rates.map((x, i) => ((x * sqm(r)) / 1000) * unit[i]));
   }
+  // 처방 요약: 숫자는 '아끼는 돈' 하나만 크게, 나머지는 막대 두 개로.
   function renderRxHero() {
     const q = quote("farm");
-    if (!q)
-      return '<p class="pending">검정서 올리기에서 검정값을 입력하면 필지별 처방이 나옵니다.</p>';
+    if (!q) return '<p class="big-line">처방서를 올리면 필지별 처방이 나옵니다.</p>';
     const stdKg = sum(q.std);
     const recKg = sum(q.rec);
     const saved = q.oldTotal - q.newTotal;
-    const chips = q.items
-      .map((r) => {
-        const std = sum(STANDARD[r.crop].rates);
-        const pct = ((sum(r.plan.rates) - std) / std) * 100;
-        return (
-          '<li class="' +
-          (pct <= 0 ? "down" : "up") +
-          '"><b>' +
-          r.id +
-          "</b> " +
-          esc(r.crop) +
-          " <span>" +
-          (pct <= 0 ? "▼ " : "▲ ") +
-          fmt(Math.abs(pct), 0) +
-          "%</span></li>"
-        );
-      })
-      .join("");
-    const lessKg = stdKg - recKg;
-    const kgPct = stdKg ? (Math.abs(lessKg) / stdKg) * 100 : 0;
-    const wonPct = q.oldTotal ? (Math.abs(saved) / q.oldTotal) * 100 : 0;
+    const man = (won) => {
+      const m = Math.round(Math.abs(won) / 10000);
+      return m >= 1 ? "약 " + m.toLocaleString("ko-KR") + "만 원" : money(Math.abs(won));
+    };
+    const less = recKg <= stdKg;
+    const pct = stdKg ? Math.round((Math.abs(stdKg - recKg) / stdKg) * 100) : 0;
+    const scale = Math.max(stdKg, recKg, 1);
     return (
-      '<p class="eyebrow">처방 요약 · 필지 ' +
-      q.items.length +
-      '곳, 표준시비량대로 줄 때와 비교</p><div class="kpis"><div class="kpi">' +
-      '<span>비료값</span><strong>' +
-      money(Math.abs(saved)) +
-      " " +
-      (saved >= 0 ? "절감" : "더 듦") +
-      "</strong><small>" +
-      money(q.oldTotal) +
-      " → " +
-      money(q.newTotal) +
-      " (" +
-      (saved >= 0 ? "−" : "+") +
-      fmt(wonPct, 1) +
-      '%)</small></div><div class="kpi"><span>비료량</span><strong>' +
-      formatKg(Math.abs(lessKg)) +
-      "kg " +
-      (lessKg >= 0 ? "감소" : "증가") +
-      "</strong><small>성분량 " +
-      formatKg(stdKg) +
-      "kg → " +
-      formatKg(recKg) +
-      "kg (" +
-      (lessKg >= 0 ? "−" : "+") +
-      fmt(kgPct, 1) +
-      '%)</small></div></div><ul class="rx-hero-chips" aria-label="필지별 표준 대비 증감">' +
-      chips +
-      "</ul>"
+      '<div class="save-big ' +
+      (saved >= 0 ? "down" : "up") +
+      '"><p>이 처방대로 주면 한 작기 비료값</p><strong>' +
+      man(saved) +
+      (saved >= 0 ? " 아낍니다" : " 더 듭니다") +
+      '</strong></div><div class="two-bars" role="img" aria-label="보통 주는 비료량 대비 ' +
+      pct +
+      (less ? "% 적게" : "% 많이") +
+      '"><div class="tb-row"><span class="tb-name">보통 주는 양</span><span class="tb-bar"><i class="std" style="width:' +
+      (stdKg / scale) * 100 +
+      '%"></i></span></div><div class="tb-row"><span class="tb-name">처방대로</span><span class="tb-bar"><i class="rec ' +
+      (less ? "down" : "up") +
+      '" style="width:' +
+      (recKg / scale) * 100 +
+      '%"></i></span></div><p class="tb-say ' +
+      (less ? "down" : "up") +
+      '">비료를 <b>' +
+      pct +
+      "% " +
+      (less ? "덜" : "더") +
+      "</b> 씁니다</p></div>"
     );
   }
   function renderOrderItems() {
@@ -1814,8 +1850,8 @@
       .map(
         (r) =>
           '<tr><th scope="row">' +
-          r.id +
-          ' 필지 <span class="unit">' +
+          r.name +
+          ' <span class="unit">' +
           esc(r.crop) +
           " · " +
           fmt(sqm(r), 0) +
@@ -1899,7 +1935,7 @@
     const p = orderProblems(readOrderForm());
     const button = byId("pay-button");
     button.disabled = p.length > 0;
-    button.textContent = q ? "결제하기 · " + money(q.newTotal) : "결제하기";
+    button.textContent = "결제하기";
     byId("order-status").textContent = p.length ? "남은 항목: " + p.join(", ") : "";
   }
   function onOrderInput() {
@@ -1925,15 +1961,91 @@
       memo: d.memo,
       items: q.items.map((r) => ({
         id: r.id,
+        name: r.name,
         crop: r.crop,
         bags: r.bags,
         price: itemPrice(r, q.unit),
       })),
+      paidAt: new Date().toISOString(),
     };
+    const prev = Array.isArray(orderStore.history) ? orderStore.history : [];
+    orderStore.history = [orderStore.last, ...prev.filter((o) => o.no !== orderStore.last.no)];
     saveOrderStore();
     document.querySelector('[data-render="paid"]').innerHTML = renderPaid();
     location.hash = "paid";
   });
+  // 이 기기에서 결제한 주문 목록(최근 것부터). 예전 저장본은 마지막 주문 하나만 있다.
+  function orderHistory() {
+    const list = Array.isArray(orderStore.history) ? orderStore.history.slice() : [];
+    if (orderStore.last && !list.some((o) => o.no === orderStore.last.no)) list.unshift(orderStore.last);
+    const seen = new Set();
+    return list.filter((o) => !seen.has(o.no) && seen.add(o.no));
+  }
+  function renderOrders() {
+    const list = orderHistory();
+    if (!list.length)
+      return '<p class="pending">아직 결제한 주문이 없습니다. <a href="#upload">검정서 올리기</a>부터 시작해 주세요.</p>';
+    const today = isoDay(0);
+    return (
+      '<ul class="order-history">' +
+      list
+        .map((o, i) => {
+          const arrived = o.date <= today;
+          const paid = o.paidAt ? new Date(o.paidAt) : null;
+          const bags = o.items.reduce((s, r) => s + r.bags, 0);
+          return (
+            '<li><details class="order-card"' +
+            (i === 0 ? " open" : "") +
+            '><summary><span class="order-no">' +
+            o.no +
+            '</span><span class="order-state ' +
+            (arrived ? "done" : "ready") +
+            '">' +
+            (arrived ? "배송 완료" : "배송 준비 중") +
+            '</span><span class="order-sum">' +
+            o.items.map((r) => itemName(r) + " " + esc(r.crop)).join(" · ") +
+            " · " +
+            bags +
+            "포</span><b>" +
+            money(o.total) +
+            '</b></summary><dl class="paid-meta"><div><dt>결제일</dt><dd>' +
+            (paid ? paid.getMonth() + 1 + "월 " + paid.getDate() + "일" : "–") +
+            "</dd></div><div><dt>결제 수단</dt><dd>" +
+            esc(o.method) +
+            "</dd></div><div><dt>도착 예정</dt><dd>" +
+            koreanDate(o.date) +
+            "</dd></div><div><dt>받는 분</dt><dd>" +
+            esc(o.name) +
+            "</dd></div></dl>" +
+            '<ul class="order-list">' +
+            o.items
+              .map(
+                (r) =>
+                  "<li><span>" +
+                  itemName(r) +
+                  " 맞춤 비료 · " +
+                  esc(r.crop) +
+                  "<small>10kg × " +
+                  r.bags +
+                  "포</small></span><b>" +
+                  money(r.price) +
+                  "</b></li>",
+              )
+              .join("") +
+            '</ul><p class="fine">배송지 · ' +
+            esc(o.address) +
+            (o.memo ? " · " + esc(o.memo) : "") +
+            "</p></details></li>"
+          );
+        })
+        .join("") +
+      '</ul><p class="demo-note">데모 화면입니다. 실제로 결제되거나 주문이 전송되지 않았습니다.</p>'
+    );
+  }
+  // 주문에 저장한 필지 이름. 예전 주문은 A·B 글자만 있어 순서로 바꿔 보여 준다.
+  function itemName(r) {
+    return r.name || "필지 " + (PARCEL_IDS.indexOf(r.id) + 1);
+  }
   function koreanDate(iso) {
     const d = new Date(iso + "T00:00:00");
     return d.getMonth() + 1 + "월 " + d.getDate() + "일 (" + "일월화수목금토".charAt(d.getDay()) + ")";
@@ -1958,14 +2070,14 @@
         .map(
           (r) =>
             "<li><span>" +
-            r.id +
-            " 필지용 맞춤 비료 · " +
+            itemName(r) +
+            " 맞춤 비료 · " +
             esc(r.crop) +
             "<small>10kg × " +
             r.bags +
             '포 · 포대에 "' +
-            r.id +
-            ' 필지" 표기</small></span><b>' +
+            itemName(r) +
+            '" 표기</small></span><b>' +
             money(r.price) +
             "</b></li>",
         )
@@ -1977,7 +2089,7 @@
       "</dd></div><div><dt>배송지</dt><dd>" +
       esc(o.address) +
       (o.memo ? "<small>" + esc(o.memo) + "</small>" : "") +
-      '</dd></div></dl><p class="demo-note">데모 화면입니다. 실제로 결제되거나 주문이 전송되지 않았습니다.</p><div class="actions"><a class="btn btn-text" href="#prescription">← 처방 다시 보기</a><div class="right"><button class="btn btn-ghost" type="button" onclick="window.print()">주문 내역 인쇄</button><a class="btn btn-primary" href="#top">처음으로</a></div></div>'
+      '</dd></div></dl><p class="demo-note">데모 화면입니다. 실제로 결제되거나 주문이 전송되지 않았습니다.</p><div class="actions"><a class="btn btn-text" href="#prescription">← 처방 다시 보기</a><div class="right"><a class="btn btn-ghost" href="#orders">주문 내역 보기</a><a class="btn btn-primary" href="#top">처음으로</a></div></div>'
     );
   }
   function renderPrices() {
@@ -1999,7 +2111,6 @@
         : q && delta < 0
           ? "검정 처방대로면 비료값이 <span><mark>" + amount + "</mark> 더 듭니다</span>"
           : "같은 밭, 비료값은 <span>얼마나 다를까요?</span>";
-    document.querySelector("[data-landing-cost]").innerHTML = q ? barChart(q) : "";
   }
   function updateEarth() {
     const seasonal = FARM.crop !== "마늘";
@@ -2014,117 +2125,134 @@
     checkOrder();
   }
   function receiptPlan(p) {
-    return seasonalPlan(p, p.report || {}, caseCrop(p.id, request.crop));
+    return seasonalPlan(p, p.report || {}, (p.crop || caseCrop(p.id, request.crop)));
+  }
+  function requestCard(r) {
+    const st = stageOf(r);
+    const arrived = st === stages.length - 1;
+    const d = new Date(r.createdAt);
+    return (
+      '<article class="req-card' +
+      (arrived ? " arrived" : "") +
+      '" data-no="' +
+      r.no +
+      '"><header class="req-head"><span class="req-date">' +
+      (d.getMonth() + 1) +
+      "월 " +
+      d.getDate() +
+      "일 신청</span><span class=\"req-state" +
+      (arrived ? " done" : "") +
+      '">' +
+      stages[st] +
+      '</span></header><p class="req-now">' +
+      directions[st] +
+      '</p><ol class="timeline">' +
+      stages
+        .map(
+          (n, i) =>
+            '<li class="' +
+            (i < st || (arrived && i === st) ? "done" : i === st ? "now" : "") +
+            '"' +
+            (i === st ? ' aria-current="step"' : "") +
+            "><b>" +
+            (i < st || (arrived && i === st) ? "✓" : i + 1) +
+            "</b><span>" +
+            n +
+            "</span></li>",
+        )
+        .join("") +
+      "</ol>" +
+      (arrived
+        ? ""
+        : '<div class="contact-box"><h3>이럴 때 전화·문자 드립니다</h3><ul>' +
+          contacts
+            .map(
+              (c, i) =>
+                '<li class="' +
+                (i < st ? "past" : i === st ? "next" : "") +
+                '"><b>' +
+                c[0] +
+                "</b> " +
+                c[1] +
+                "</li>",
+            )
+            .join("") +
+          '</ul><p>연락받을 번호 <b>' +
+          esc(r.phone) +
+          "</b></p></div>") +
+      '<details class="req-more"><summary>신청 내용 보기</summary>' +
+      '<dl class="paid-meta"><div><dt>신청 번호</dt><dd>' +
+      r.no +
+      "</dd></div><div><dt>신청인</dt><dd>" +
+      esc(r.name) +
+      "</dd></div><div><dt>지역</dt><dd>" +
+      esc(r.province + " " + r.place) +
+      '</dd></div><div><dt>비용</dt><dd>무료</dd></div></dl><ul class="order-list">' +
+      r.parcels
+        .map(
+          (p) =>
+            "<li><span>" +
+            pname(p.id, r.parcels) +
+            " · " +
+            esc(p.crop) +
+            "</span><b>" +
+            fmt(p.area, 0) +
+            "평</b></li>",
+        )
+        .join("") +
+      "</ul></details>" +
+      '<div class="req-actions">' +
+      (arrived
+        ? '<button class="btn btn-primary btn-lg" type="button" data-to-upload>처방서로 추천 받기 →</button>'
+        : '<button class="btn btn-ghost btn-sm" type="button" data-demo-next>데모: 다음 단계로</button>') +
+      "</div></article>"
+    );
   }
   function renderReceipt() {
     const holder = document.getElementById("receipt");
-    document.getElementById("receipt-title").textContent = request
-      ? "저장한 신청서"
-      : "저장한 신청서가 없습니다.";
-    document.getElementById("print-request").hidden = !request;
-    if (!request) {
-      document.getElementById("receipt-values").textContent = "";
-      document.getElementById("receipt-farm").textContent =
-        "저장한 신청서에서 검정서 수령 여부를 먼저 기록하세요.";
-      holder.innerHTML = "";
+    if (!requests.length) {
+      holder.innerHTML =
+        '<p class="big-line">아직 신청한 대리검정이 없습니다.</p><div class="actions"><a class="btn btn-text" href="#top">← 처음으로</a><a class="btn btn-primary btn-lg" href="#agency">무료 대리검정 신청</a></div>';
       return;
     }
-    const select = document.getElementById("request-list");
-    select.replaceChildren(
-      ...requests.map(
-        (r, i) => new Option(i + 1 + "번째 신청 · " + r.province + " " + r.place + " " + r.crop, i),
-      ),
-    );
-    select.value = String(requests.indexOf(request));
-    document.getElementById("request-picker").hidden = requests.length < 2;
-    const title = esc(request.province + " " + request.place + " · " + request.crop);
     holder.innerHTML =
-      '<div class="receipt-title"><strong>' +
-      title +
-      "</strong> · " +
-      request.parcels.length +
-      "필지 · 이 기기에 저장됨</div>" +
-      request.parcels
-        .map(
-          (p) =>
-            '<article class="request-row"><h2>' +
-            p.id +
-            " 필지 <small>" +
-            fmt(sqm(p), 0) +
-            '㎡</small></h2><ol class="milestones">' +
-            stages
-              .map(
-                (n, i) =>
-                  "<li " +
-                  (i === p.stage ? 'aria-current="step"' : "") +
-                  ' class="' +
-                  (i <= p.stage ? "reached" : "") +
-                  '">' +
-                  n +
-                  "</li>",
-              )
-              .join("") +
-            "</ol><p>" +
-            directions[p.stage] +
-            "</p>" +
-            (p.stage < 3
-              ? '<button class="btn btn-ghost" data-advance="' +
-                p.id +
-                '">' +
-                stages[p.stage + 1] +
-                " 기록</button>"
-              : '<a class="btn btn-primary" href="#agency-cost">추천량 입력 및 견적 보기 →</a>') +
-            "</article>",
-        )
-        .join("");
-    const arrived = request.parcels.filter((p) => p.stage === 3);
-    document.getElementById("receipt-farm").textContent =
-      request.province +
-      " " +
-      request.place +
-      " " +
-      request.crop +
-      " · 검정서를 받은 " +
-      arrived.length +
-      "필지만 합산합니다.";
-    document.getElementById("receipt-values").innerHTML = arrived
-      .map((p) => {
-        return (
-          '<article class="arrival"><h3>' +
-          p.id +
-          " 필지 · " +
-          caseCrop(p.id, request.crop) +
-          '</h3><p>검정서에 적힌 추천 성분량 (kg/1,000㎡)</p><div class="reading-inputs">' +
-          COMPONENTS.map(
-            (n) =>
-              "<label>" +
-              n.name +
-              '<input type="number" min="0" step="any" data-receipt-field="' +
-              p.id +
-              '" data-component="' +
-              n.key +
-              '" value="' +
-              (p.report?.[n.key] ?? "") +
-              '"></label>',
-          ).join("") +
-          "</div></article>"
-        );
-      })
-      .join("");
+      '<div class="req-list">' +
+      requests
+        .slice()
+        .reverse()
+        .map((r) => requestCard(r))
+        .join("") +
+      '</div><p class="demo-note">데모 화면입니다. 실제로 신청이 전송되거나 전화가 가지 않습니다.</p><div class="actions"><a class="btn btn-text" href="#top">← 처음으로</a><a class="btn btn-ghost" href="#agency">새로 신청하기</a></div>';
+  }
+  function renderApplied() {
+    const holder = document.getElementById("applied");
+    const r = requests.at(-1);
+    if (!r) {
+      holder.innerHTML =
+        '<div class="view-head"><h1>신청한 내역이 없습니다</h1></div><a class="btn btn-primary btn-lg" href="#agency">무료 대리검정 신청</a>';
+      return;
+    }
+    holder.innerHTML =
+      '<div class="paid-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
+      '<div class="view-head"><h1>신청이 완료되었습니다</h1><p class="lead">비용은 들지 않습니다. 이제 전화만 기다리시면 됩니다.</p></div>' +
+      '<div class="contact-box big"><h3>이렇게 연락드립니다</h3><ol>' +
+      contacts.map((c) => "<li><b>" + c[0] + "</b> " + c[1] + "</li>").join("") +
+      '</ol><p>연락받을 번호 <b>' +
+      esc(r.phone) +
+      '</b></p></div><dl class="paid-meta"><div><dt>신청 번호</dt><dd>' +
+      r.no +
+      "</dd></div><div><dt>신청한 필지</dt><dd>" +
+      r.parcels.map((p) => pname(p.id, r.parcels) + " " + esc(p.crop)).join(", ") +
+      '</dd></div></dl><p class="demo-note">데모 화면입니다. 실제로 신청이 전송되거나 전화가 가지 않습니다.</p><div class="actions"><a class="btn btn-text" href="#top">← 처음으로</a><a class="btn btn-primary btn-lg" href="#progress">신청 내역 보기</a></div>';
   }
   function earthRoute(view) {
-    const editor = document.querySelector(".farm-edit");
-    if (view === "agency" || view === "upload")
-      document.getElementById(view + "-editor").appendChild(editor);
-    if (view === "agency" && FARM.crop === CASE_MODE) {
-      const personal = loadJSON("earthmatch-my-parcels");
-      changeCrop(crops.includes(personal?.crop) ? personal.crop : "상추");
-    }
+    if (view === "agency" && FARM.crop === CASE_MODE) leaveDemo();
+    if (view === "agency") renderParcelEditor();
     if (view === "order") fillOrderForm();
-    if (view === "progress" || view === "agency-cost") {
-      renderReceipt();
-      renderPrices();
-    }
+    if (view === "orders") document.querySelector('[data-render="orders"]').innerHTML = renderOrders();
+    if (view === "paid") document.querySelector('[data-render="paid"]').innerHTML = renderPaid();
+    if (view === "progress") renderReceipt();
+    if (view === "applied") renderApplied();
   }
   function initEarth() {
     each("[data-print]", (button) => button.addEventListener("click", () => window.print()));
@@ -2144,19 +2272,14 @@
         document.querySelector('[data-render="landing-analysis"]').innerHTML = landingAnalysis();
       }),
     );
-    document.getElementById("request-list").addEventListener("change", function () {
-      request = requests[Number(this.value)];
-      renderReceipt();
-      renderPrices();
-    });
     each("[data-quote]", (el) => {
       const scope = el.dataset.quote;
       el.innerHTML =
-        '<section class="quote-sheet"><h2>표준시비량과 검정 처방의 비료값</h2><div aria-live="polite" data-cost-summary="' +
+        '<details class="quote-sheet more"><summary>자세한 계산 보기</summary><div aria-live="polite" data-cost-summary="' +
         scope +
         '"></div><details class="price-edit"><summary>내 구매가로 다시 계산</summary><div data-prices></div></details><div data-ledger="' +
         scope +
-        '"></div></section>';
+        '"></div></details>';
     });
     each("[data-prices]", (el) => (el.innerHTML = priceInputs()));
     document.addEventListener("input", (e) => {
@@ -2185,42 +2308,63 @@
       renderAll();
     });
     document.getElementById("submit-request").addEventListener("click", () => {
-      const bad = [...document.querySelectorAll('.farm-edit input[type="number"]')].find(
-        (el) => !el.value || !el.validity.valid,
-      );
-      if (bad) {
-        bad.focus();
-        bad.reportValidity();
-        return;
-      }
+      const name = document.getElementById("req-name").value.trim();
+      const phone = document.getElementById("req-phone").value.trim();
+      const problems = [];
+      if (PARCELS.some((p) => !(sqm(p) > 0))) problems.push("필지 면적");
+      if (!name) problems.push("신청인 이름");
+      if (!/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(phone)) problems.push("연락처");
+      document.getElementById("request-status").textContent = problems.length
+        ? "확인할 항목: " + problems.join(", ")
+        : "";
+      if (problems.length) return;
       request = {
+        no: "EM-R-" + isoDay(0).replaceAll("-", "") + "-" + String(1000 + Math.floor(Math.random() * 9000)),
         province: FARM.province,
         place: FARM.place,
-        crop: FARM.crop,
-        parcels: PARCELS.map((p) => ({
-          ...p,
-          stage: 0,
-          report: {},
-        })),
+        name,
+        phone,
+        stage: 0,
+        createdAt: new Date().toISOString(),
+        parcels: PARCELS.map((p) => ({ id: p.id, area: p.area, crop: caseCrop(p.id) })),
       };
       requests.push(request);
       saveJSON(requestKey, requests);
       document.getElementById("last-request").hidden = false;
-      location.hash = "progress";
+      location.hash = "applied";
     });
     document.getElementById("receipt").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-advance]");
-      if (!b || !request) return;
-      const item = request.parcels.find((p) => p.id === b.dataset.advance);
-      if (!item || item.stage >= 3) return;
-      item.stage++;
-      saveJSON(requestKey, requests);
-      renderReceipt();
-      renderPrices();
-      const next =
-        document.querySelector('[data-advance="' + item.id + '"]') ||
-        document.querySelector("#receipt a");
-      if (next) next.focus();
+      const card = e.target.closest("[data-no]");
+      if (!card) return;
+      request = requests.find((r) => r.no === card.dataset.no);
+      if (!request) return;
+      if (e.target.closest("[data-demo-next]")) {
+        request.stage = Math.min(stageOf(request) + 1, stages.length - 1);
+        saveJSON(requestKey, requests);
+        renderReceipt();
+        return;
+      }
+      // 처방서 올리기: 신청한 필지·작물을 업로드 카드에 그대로 옮긴다.
+      if (e.target.closest("[data-to-upload]")) {
+        FARM.crop = MIXED;
+        FARM.province = request.province;
+        FARM.place = request.place;
+        setParcels(request.parcels);
+        state.values = {};
+        state.slots = {};
+        state.files = {};
+        PARCELS.forEach((pc) => {
+          state.values[pc.id] = {};
+          state.slots[pc.id] = "empty";
+        });
+        saveFarm();
+        saveValues();
+        syncFarmFields();
+        renderParcelEditor();
+        buildInputs();
+        renderAll();
+        location.hash = "upload";
+      }
     });
   }
   function renderAll() {
@@ -2247,80 +2391,119 @@
   var ICON_DONE =
     '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14.5l2 2 4-4"/></svg>';
 
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // 그 작물의 예시 검정값. PDF·사진은 이 데모에서 글자를 읽지 못해 이 값으로 채운다.
+  function exampleValues(crop) {
+    const c = Object.values(CASES).find((x) => x.crop === crop);
+    return c ? { ...c.values } : {};
+  }
+  function rangeGuide(crop) {
+    return (
+      "<dl>" +
+      measurements(crop)
+        .map(
+          (n) =>
+            "<div><dt>" +
+            n.name +
+            "</dt><dd>" +
+            rangeText(n) +
+            (n.unit ? ' <span class="unit">' + n.unit + "</span>" : "") +
+            "</dd></div>",
+        )
+        .join("") +
+      "</dl>"
+    );
+  }
+  function readCount(id) {
+    const vals = state.values[id] || {};
+    return LETTUCE.filter((n) => present(vals[n.key])).length;
+  }
+  // 필지 카드: 면적 · 작물 · 검정서 파일을 한 곳에서 정한다.
   function renderSlots() {
+    const only = PARCELS.length <= 1;
     document.getElementById("slots").innerHTML = PARCELS.map(function (pc) {
-      var s = state.slots[pc.id],
-        inner;
+      const s = state.slots[pc.id];
+      const crop = caseCrop(pc.id);
+      const file = state.files[pc.id];
       const picker =
         '<input type="file" id="file-' +
         pc.id +
         '" data-parcel="' +
         pc.id +
         '" accept="image/*,.pdf,.txt,text/plain" aria-label="' +
-        pc.id +
-        ' 필지 토양검정서 올리기">';
+        pname(pc.id) +
+        ' 토양검정서 파일 올리기">';
+      let drop;
       if (s === "reading") {
-        inner =
-          '<div class="drop" aria-live="polite"><div class="progress"><i></i></div><span class="big">검정서 읽는 중…</span><small class="fname">' +
-          esc(state.files[pc.id].name) +
+        drop =
+          '<div class="drop reading" aria-live="polite"><div class="progress"><i></i></div><span class="big">검정서를 읽는 중입니다</span><small class="fname">' +
+          esc(file?.name || "") +
           "</small></div>";
       } else if (s === "done") {
-        inner =
+        const vals = state.values[pc.id] || {};
+        const n = readCount(pc.id);
+        const line = vals._demo
+          ? "데모: 예시 검정서로 읽었습니다"
+          : n
+            ? "검정 수치 " + n + "개를 읽었습니다"
+            : "수치를 찾지 못했습니다 · 분석 화면에서 직접 입력해 주세요";
+        drop =
           '<label class="drop done" data-drop="' +
           pc.id +
           '">' +
           ICON_DONE +
           '<span class="fname">' +
-          esc(state.files[pc.id].name) +
-          '</span><span class="ok-line">' +
-          (state.values[pc.id]._own ? "아래에서 검정값 확인" : "검정 자료") +
-          "</span><small>다른 검정서 올리기</small>" +
+          esc(file?.name || "검정서") +
+          '</span><span class="ok-line' +
+          (n || vals._demo ? "" : " warn") +
+          '">' +
+          line +
+          '</span><small class="swap">다른 파일로 바꾸기</small>' +
           picker +
           "</label>";
       } else {
-        inner =
+        drop =
           '<label class="drop" data-drop="' +
           pc.id +
           '">' +
           ICON_UP +
-          '<span class="big">검정서 올리기</span><small>텍스트 · PDF · 사진</small>' +
+          '<span class="big">검정서 파일을 끌어다 놓거나 눌러서 올리세요</span><small>PDF · 사진 · 텍스트 파일</small>' +
           picker +
           "</label>";
       }
+      // 작물과 면적은 처방서(흙토람)에 적혀 있으므로 올린 뒤 읽어 온 값을 보여 주기만 한다.
+      const read =
+        s === "done"
+          ? '<p class="pcard-read"><b>' + esc(crop) + "</b> · " + pyeongText(pc) + " <small>(" + fmt(sqm(pc), 0) + "㎡)</small><span>처방서에서 읽음</span></p>"
+          : '<p class="pcard-read wait">처방서를 올리면 작물과 면적을 읽어 옵니다</p>';
       return (
-        '<div class="slot"><div class="slot-head"><h3>' +
-        fieldLabel(pc) +
-        '</h3><span class="data">' +
-        (FARM.crop === "마늘" ? fmt(pc.area, 0) + "평" : fmt(sqm(pc), 0) + "㎡") +
-        "</span></div>" +
-        inner +
-        "</div>"
+        '<article class="pcard" data-card="' +
+        pc.id +
+        '"><header class="pcard-head"><h3>' +
+        pname(pc.id) +
+        '</h3><button type="button" class="pcard-remove" data-remove="' +
+        pc.id +
+        '" aria-label="' +
+        pname(pc.id) +
+        ' 빼기"' +
+        (only ? " disabled" : "") +
+        ">×</button></header>" +
+        drop +
+        read +
+        "</article>"
       );
     }).join("");
-    var allDone = PARCELS.every(function (pc) {
-      return state.slots[pc.id] === "done";
-    });
-    var anyDone = PARCELS.some(function (pc) {
-      return state.slots[pc.id] === "done";
-    });
-    var count = PARCELS.filter(function (pc) {
-      return state.slots[pc.id] === "done";
-    }).length;
-    if (FARM.crop !== "마늘") document.getElementById("season-inputs").innerHTML = seasonalInputs();
-    document.getElementById("to-result").disabled =
-      !allDone || (FARM.crop === "마늘" && PARCELS.some((p) => !validValues(state.values[p.id])));
+    const count = PARCELS.filter((pc) => state.slots[pc.id] === "done").length;
+    const allDone = count === PARCELS.length;
+    document.getElementById("season-inputs").innerHTML = seasonalInputs();
+    document.getElementById("to-result").disabled = !allDone;
     document.getElementById("upload-status").textContent = allDone
       ? ""
-      : count + " / " + PARCELS.length + "개 필지 준비됨";
-    document.getElementById("inputs-card").hidden = !anyDone;
+      : count + " / " + PARCELS.length + "개 필지 올림";
+    document.getElementById("inputs-card").hidden = count === 0;
     document.getElementById("load-sample").disabled = false;
-    document.getElementById("sample-result").hidden = document.getElementById("to-result").disabled;
-    PARCELS.forEach(function (pc) {
-      var done = state.slots[pc.id] === "done";
-      each('[data-col="' + pc.id + '"]', function (el) {
-        el.style.visibility = done ? "visible" : "hidden";
-      });
-    });
+    document.getElementById("add-parcel-card").hidden = PARCELS.length >= PARCEL_IDS.length;
+    document.getElementById("sample-result").hidden = !allDone;
   }
 
   function buildInputs() {
@@ -2462,40 +2645,150 @@
     }
     return values;
   }
+  // 흙토람 처방서 글에서 작물과 면적(㎡)을 찾는다. 못 찾으면 null.
+  function readCropArea(text) {
+    const crop = crops.find((c) => new RegExp(c + "(?:\\(|\\s|$|,)").test(text)) || crops.find((c) => text.includes(c));
+    const m =
+      text.match(/\(밭\)\s+([\d,]+(?:\.\d+)?)/) ||
+      text.match(/(?:면적|필지\s*면적)\s*[:=\t ]\s*([\d,]+(?:\.\d+)?)\s*(?:㎡|m²|m2)/) ||
+      text.match(/([\d,]+(?:\.\d+)?)\s*(?:㎡|m²|m2)/);
+    const p = text.match(/(?:면적|필지\s*면적)\s*[:=\t ]\s*([\d,]+(?:\.\d+)?)\s*평/);
+    const area = m ? Number(m[1].replaceAll(",", "")) : p ? Number(p[1].replaceAll(",", "")) * M2_PER_PYEONG : null;
+    return { crop: crop || null, m2: area > 0 ? area : null };
+  }
   async function importFile(id, file) {
     if (state.slots[id] === "reading") return;
-    const crop = FARM.crop;
+    adoptDemo();
     state.slots[id] = "reading";
     const pending = { name: file.name };
     state.files[id] = pending;
     renderSlots();
-    let vals = { _own: true };
-    let area;
+    let vals = null;
+    let found = { crop: null, m2: null };
     if (file.name.toLowerCase().endsWith(".txt") || file.type === "text/plain") {
       try {
         const text = await file.text();
-        vals = parseTextReport(text, caseCrop(id, crop));
-        if (caseCrop(id, crop) === "상추" && present(vals.om)) {
-          const parsed = text
-            .trimStart()
-            .split(/\r?\n/)[0]
-            .match(/\(밭\)\s+([\d,]+)\s+상추\(노지\)/);
-          if (parsed) area = Number(parsed[1].replaceAll(",", ""));
-        }
+        found = readCropArea(text);
+        vals = parseTextReport(text, found.crop || caseCrop(id));
       } catch {
-        /* Leave the report open for manual transcription. */
+        /* 읽지 못하면 분석 화면에서 직접 입력한다. */
       }
+    } else {
+      await new Promise((r) => setTimeout(r, reduceMotion ? 0 : 700));
     }
-    if (crop !== FARM.crop || state.files[id] !== pending) return;
-    if (area > 0) {
-      PARCELS.find((p) => p.id === id).area = area / M2_PER_PYEONG;
-      saveFarm();
-      renderParcelEditor();
+    const pc = PARCELS.find((p) => p.id === id);
+    if (!pc || state.files[id] !== pending) return;
+    // PDF·사진은 이 데모에서 글자를 읽지 못한다. 필지 순서대로 예시 처방서(상추·벼·고구마)를 읽은 것으로 한다.
+    if (!vals) {
+      const ex = EXAMPLE_FARM.parcels[PARCELS.indexOf(pc) % EXAMPLE_FARM.parcels.length];
+      found = { crop: ex.crop, m2: sqm(ex) };
+      vals = { ...exampleValues(ex.crop), _demo: true };
     }
+    if (found.crop) pc.crop = found.crop;
+    if (found.m2) pc.area = found.m2 / M2_PER_PYEONG;
+    saveFarm();
+    renderParcelEditor();
+    vals._own = true;
     vals._fileName = file.name;
     state.values[id] = vals;
     state.slots[id] = "done";
     saveValues();
+    buildInputs();
+    renderAll();
+  }
+
+  /* ---------- 필지 바꾸기(카드와 대리 신청 목록이 같이 쓴다) ---------- */
+  // 데모(세 농가)를 고치기 시작하면 그 자리에서 '내 농가'로 바꾼다.
+  function adoptDemo() {
+    if (FARM.crop !== CASE_MODE) return;
+    FARM.crop = MIXED;
+    saveFarm();
+    saveValues();
+  }
+  function loadStateForParcels() {
+    const stored = loadJSON(valuesKey()) || {};
+    state.values = {};
+    state.slots = {};
+    state.files = {};
+    PARCELS.forEach((pc) => {
+      state.values[pc.id] = stored[pc.id] || {};
+      const ready = stored[pc.id] && Object.keys(stored[pc.id]).length;
+      state.slots[pc.id] = ready ? "done" : "empty";
+      if (ready) state.files[pc.id] = { name: stored[pc.id]._fileName || "저장한 검정값" };
+    });
+  }
+  // 데모에서 저장해 둔 '내 농가'로 돌아간다(대리 신청 화면).
+  function leaveDemo() {
+    const personal = loadJSON("earthmatch-my-parcels");
+    FARM.crop = MIXED;
+    setParcels(
+      personal?.parcels?.length ? personal.parcels : [{ id: "A", area: 0, crop: "상추" }],
+    );
+    if (personal?.province) {
+      FARM.province = personal.province;
+      FARM.place = personal.place;
+    }
+    loadStateForParcels();
+    syncFarmFields();
+    saveFarm();
+    renderParcelEditor();
+    buildInputs();
+    renderAll();
+  }
+  function setArea(id, raw) {
+    const x = Math.round(parseFloat(raw));
+    const pc = PARCELS.find((p) => p.id === id);
+    if (!pc || !isFinite(x) || x < 0) return;
+    adoptDemo();
+    pc.area = x / M2_PER_PYEONG;
+    saveFarm();
+    renderAll();
+  }
+  function setCrop(id, crop) {
+    const pc = PARCELS.find((p) => p.id === id);
+    if (!pc || !crops.includes(crop) || pc.crop === crop) return;
+    adoptDemo();
+    pc.crop = crop;
+    saveFarm();
+    renderParcelEditor();
+    renderSlots();
+    renderAll();
+  }
+  function removeParcel(id) {
+    if (PARCELS.length <= 1) return;
+    adoptDemo();
+    setParcels(PARCELS.filter((pc) => pc.id !== id));
+    delete state.values[id];
+    delete state.slots[id];
+    delete state.files[id];
+    parcelsChanged();
+  }
+  function addParcel() {
+    if (PARCELS.length >= PARCEL_IDS.length) return null;
+    adoptDemo();
+    const used = ids();
+    const next = PARCEL_IDS.split("").find((c) => !used.includes(c));
+    const list = PARCELS.slice();
+    list.push({ id: next, area: 0, crop: PARCELS.at(-1)?.crop || "상추" });
+    list.sort((a, b) => (a.id < b.id ? -1 : 1));
+    setParcels(list);
+    state.values[next] = {};
+    state.slots[next] = "empty";
+    parcelsChanged();
+    return next;
+  }
+  function resetFarm() {
+    FARM.province = EXAMPLE_FARM.province;
+    FARM.place = EXAMPLE_FARM.place;
+    FARM.crop = MIXED;
+    setParcels([{ id: "A", area: 0, crop: "상추" }]);
+    state.values = { A: {} };
+    state.slots = { A: "empty" };
+    state.files = {};
+    saveFarm();
+    clearKey(valuesKey());
+    syncFarmFields();
+    renderParcelEditor();
     buildInputs();
     renderAll();
   }
@@ -2505,6 +2798,24 @@
     var t = e.target;
     if (t.matches("input[type=file]") && t.files && t.files[0])
       importFile(t.dataset.parcel, t.files[0]);
+  });
+  // 카드의 면적 칸은 다시 그리지 않고 값만 반영한다(입력 중 커서 유지).
+  slotsEl.addEventListener("input", function (e) {
+    const id = e.target.dataset && e.target.dataset.area;
+    if (!id) return;
+    setArea(id, e.target.value);
+    const pc = PARCELS.find((p) => p.id === id);
+    const note = slotsEl.querySelector('[data-pyeong="' + id + '"]');
+    if (pc && note) note.textContent = "약 " + fmt(pc.area, 0) + "평";
+  });
+  slotsEl.addEventListener("click", function (e) {
+    const chip = e.target.closest("[data-crop]");
+    if (chip) {
+      setCrop(chip.dataset.parcel, chip.dataset.crop);
+      return;
+    }
+    const rm = e.target.closest("[data-remove]");
+    if (rm) removeParcel(rm.dataset.remove);
   });
   slotsEl.addEventListener("dragover", function (e) {
     var d = e.target.closest("[data-drop]");
@@ -2523,6 +2834,12 @@
     var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
     if (f) importFile(d.dataset.drop, f);
   });
+  document.getElementById("add-parcel-card").addEventListener("click", () => {
+    const next = addParcel();
+    const card = next && document.querySelector('[data-card="' + next + '"]');
+    if (card) card.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+  });
+  document.getElementById("reset-upload").addEventListener("click", resetFarm);
   document.getElementById("load-sample").addEventListener("click", () => {
     if (FARM.crop !== CASE_MODE) saveFarm();
     FARM.crop = CASE_MODE;
@@ -2533,7 +2850,7 @@
     PARCELS.forEach((pc) => {
       state.values[pc.id] = caseValues(pc.id, CASE_MODE);
       state.slots[pc.id] = "done";
-      state.files[pc.id] = { name: CASES[pc.id].place + " · " + CASES[pc.id].crop };
+      state.files[pc.id] = { name: pname(pc.id).replace(" ", "") + "_" + CASES[pc.id].crop + "_토양검정서.pdf" };
     });
     // 데모일 때만 주문서에 예시 받는 곳을 채운다(이미 입력한 값은 두고).
     if (!orderStore.draft?.name) {
@@ -2553,21 +2870,12 @@
     renderParcelEditor();
     buildInputs();
     renderAll();
-    // 데모 자료만 채우고 화면은 그대로 둔다. 다음 단계는 '분석 결과 보기'로 넘어간다.
-    document.getElementById("inputs-card").scrollIntoView({ block: "start" });
   });
   document.getElementById("inputs-card").addEventListener("input", function (e) {
     var t = e.target;
     if (!t.matches("input[data-k]")) return;
     const value = t.valueAsNumber;
     state.values[t.dataset.p][t.dataset.k] = t.validity.valid && present(value) ? value : null;
-    if (FARM.crop === "마늘") {
-      const blocked = PARCELS.some(
-        (p) => state.slots[p.id] !== "done" || !validValues(state.values[p.id]),
-      );
-      document.getElementById("to-result").disabled = blocked;
-      document.getElementById("sample-result").hidden = blocked;
-    }
     saveValues();
     renderAll();
   });
@@ -2580,7 +2888,7 @@
     renderAll();
   });
 
-  /* ---------- Farm editor (지역 · 작물 · 필지와 면적) ---------- */
+  /* ---------- 대리 신청 화면의 필지 목록 (지역 · 필지 · 면적 · 작물) ---------- */
   var placeEl = document.getElementById("farm-place");
   var provinceEl = document.getElementById("province");
   var listEl = document.getElementById("parcel-list");
@@ -2591,27 +2899,30 @@
       PARCELS.map(function (pc) {
         return (
           '<div class="parcel"><b>' +
-          pc.id +
-          "</b>" +
-          '<input id="area-' +
+          pname(pc.id) +
+          '</b><input id="area-' +
           pc.id +
           '" type="number" inputmode="numeric" min="0" step="1" value="' +
-          (FARM.crop === "마늘" ? Math.round(pc.area) : sqm(pc)) +
+          sqm(pc) +
           '" data-area="' +
           pc.id +
           '" aria-label="' +
-          pc.id +
-          " 필지 면적(" +
-          (FARM.crop === "마늘" ? "평" : "㎡") +
-          ')">' +
-          '<span class="pyeong">' +
-          (FARM.crop === "마늘" ? "평" : "㎡") +
-          "</span>" +
-          '<button type="button" data-remove="' +
+          pname(pc.id) +
+          ' 면적(㎡)"><span class="pyeong">㎡</span><select data-crop-select="' +
           pc.id +
           '" aria-label="' +
+          pname(pc.id) +
+          ' 작물">' +
+          crops
+            .map(
+              (c) => "<option" + (c === caseCrop(pc.id) ? " selected" : "") + ">" + c + "</option>",
+            )
+            .join("") +
+          '</select><button type="button" data-remove="' +
           pc.id +
-          ' 필지 빼기"' +
+          '" aria-label="' +
+          pname(pc.id) +
+          ' 빼기"' +
           (only ? " disabled" : "") +
           ">×</button></div>"
         );
@@ -2630,41 +2941,6 @@
         .map((x) => new Option(x, x)),
     );
     placeEl.value = FARM.place;
-    each('input[name="crop"]', (radio) => {
-      radio.checked = radio.value === FARM.crop;
-    });
-    document.getElementById("crop-note").hidden = [CASE_MODE, "마늘", "상추"].includes(FARM.crop);
-    document.getElementById("crop-ranges").innerHTML = cropRangeGuide();
-  }
-  // 고른 작물의 적정 범위. 데모(세 농가)에서는 농가마다 자기 작물 기준으로 판정한다.
-  function cropRangeGuide() {
-    if (FARM.crop === CASE_MODE)
-      return (
-        "<p><b>데모 · " +
-        Object.entries(CASES)
-          .map(([id, c]) => id + " " + c.crop)
-          .join(" · ") +
-        "</b> — 농가마다 자기 작물의 적정 범위로 판정합니다.</p>"
-      );
-    const metrics = measurements(FARM.crop);
-    if (!metrics.length) return "";
-    return (
-      "<p><b>" +
-      esc(FARM.crop) +
-      " 적정 범위</b> · 작물마다 기준이 다릅니다.</p><dl>" +
-      metrics
-        .map(
-          (n) =>
-            "<div><dt>" +
-            n.name +
-            "</dt><dd>" +
-            rangeText(n) +
-            (n.unit ? ' <span class="unit">' + n.unit + "</span>" : "") +
-            "</dd></div>",
-        )
-        .join("") +
-      "</dl>"
-    );
   }
   function parcelsChanged() {
     saveFarm();
@@ -2686,102 +2962,29 @@
     saveFarm();
     renderAll();
   });
-  document
-    .querySelector(".crop-choices")
-    .addEventListener("change", (e) => changeCrop(e.target.value));
-  function changeCrop(crop) {
-    const wasCase = FARM.crop === CASE_MODE;
-    FARM.crop = crop;
-    if (FARM.crop === CASE_MODE) setParcels(EXAMPLE_FARM.parcels);
-    else if (wasCase) {
-      const personal = loadJSON("earthmatch-my-parcels");
-      setParcels(
-        personal?.parcels || [{ id: "A", area: 0 }],
-      );
-      if (personal) {
-        FARM.province = personal.province;
-        FARM.place = personal.place;
-      }
-    }
-    renderParcelEditor();
-    const stored = loadJSON(valuesKey()) || {};
-    PARCELS.forEach((pc) => {
-      state.values[pc.id] =
-        stored[pc.id] || (FARM.crop === CASE_MODE ? caseValues(pc.id, CASE_MODE) : {});
-      const ready = stored[pc.id] && Object.keys(stored[pc.id]).length;
-      state.slots[pc.id] = ready ? "done" : "empty";
-      if (ready) state.files[pc.id] = { name: state.values[pc.id]._fileName || "저장한 검정값" };
-      else delete state.files[pc.id];
-    });
-    syncFarmFields();
-    saveFarm();
-    buildInputs();
-    renderAll();
-  }
   listEl.addEventListener("input", function (e) {
     var id = e.target.getAttribute("data-area");
     if (!id) return;
-    var x = Math.round(parseFloat(e.target.value));
-    if (!isFinite(x) || x < 0) return;
-    PARCELS.forEach(function (pc) {
-      if (pc.id === id) pc.area = FARM.crop === "마늘" ? x : x / M2_PER_PYEONG;
-    });
-    saveFarm();
+    setArea(id, e.target.value);
     renderSlots();
-    renderAll();
+  });
+  listEl.addEventListener("change", function (e) {
+    const id = e.target.getAttribute("data-crop-select");
+    if (id) setCrop(id, e.target.value);
   });
   listEl.addEventListener("click", function (e) {
     var rm = e.target.closest("[data-remove]");
-    if (rm && PARCELS.length > 1) {
-      var id = rm.getAttribute("data-remove");
-      setParcels(
-        PARCELS.filter(function (pc) {
-          return pc.id !== id;
-        }),
-      );
-      delete state.values[id];
-      delete state.slots[id];
-      delete state.files[id];
-      parcelsChanged();
+    if (rm) {
+      removeParcel(rm.getAttribute("data-remove"));
       return;
     }
-    if (e.target.closest("#add-parcel") && PARCELS.length < PARCEL_IDS.length) {
-      var used = ids(),
-        next = PARCEL_IDS.split("").filter(function (c) {
-          return used.indexOf(c) < 0;
-        })[0];
-      var list = PARCELS.slice();
-      list.push({ id: next, area: 0 });
-      list.sort(function (a, b) {
-        return a.id < b.id ? -1 : 1;
-      });
-      setParcels(list);
-      state.values[next] = caseValues(next, FARM.crop);
-      state.slots[next] = "empty";
-      parcelsChanged();
-      var input = document.getElementById("area-" + next);
+    if (e.target.closest("#add-parcel")) {
+      const next = addParcel();
+      var input = next && document.getElementById("area-" + next);
       if (input) input.focus();
     }
   });
-  document.getElementById("reset-farm").addEventListener("click", function () {
-    FARM.province = EXAMPLE_FARM.province;
-    FARM.place = EXAMPLE_FARM.place;
-    FARM.crop = "상추";
-    setParcels([{ id: "A", area: 0 }]);
-    state.values = {};
-    state.slots = {};
-    state.files = {};
-    PARCELS.forEach(function (pc) {
-      state.values[pc.id] = caseValues(pc.id, FARM.crop);
-      state.slots[pc.id] = "empty";
-    });
-    saveFarm();
-    clearKey(valuesKey());
-    syncFarmFields();
-    renderParcelEditor();
-    buildInputs();
-    renderAll();
-  });
+  document.getElementById("reset-farm").addEventListener("click", resetFarm);
   document.getElementById("to-result").addEventListener("click", function () {
     location.hash = "result";
   });
@@ -2793,11 +2996,11 @@
     each("[data-view]", function (el) {
       el.hidden = el.getAttribute("data-view") !== view;
     });
-    document.getElementById("stepper-bar").hidden = !STEPS.includes(view);
+    document.getElementById("stepper-bar").hidden = !(view in STEP_OF);
     earthRoute(view);
-    var idx = STEPS.indexOf(view);
+    var idx = view in STEP_OF ? STEP_OF[view] : -1;
     each("#stepper li", function (li) {
-      var i = ROUTES.indexOf(li.getAttribute("data-step"));
+      var i = STEPS.indexOf(li.getAttribute("data-step"));
       li.classList.toggle("current", i === idx);
       li.classList.toggle("done", i < idx);
       if (i === idx) li.setAttribute("aria-current", "step");

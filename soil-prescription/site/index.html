@@ -30,30 +30,32 @@
           ><span>어스매치</span></a
         >
         <nav aria-label="주 메뉴">
-          <a href="#value">농가 사례</a><a href="#agency">검정 대리 신청</a
-          ><a class="header-action" href="#upload">추천 받기</a>
+          <span class="nav-links"
+            ><a class="nav-how" href="#how">이용 방법</a><a href="#progress">신청 내역</a
+            ><a href="#orders">주문 내역</a></span
+          ><span class="nav-actions"
+            ><a class="header-action ghost" href="#agency">무료 대리검정 신청</a
+            ><a class="header-action" href="#upload">추천 받기</a></span
+          >
         </nav>
       </div>
     </header>
     <div class="stepper-bar" id="stepper-bar" hidden>
       <div class="wrap">
         <ol class="stepper" id="stepper" aria-label="진행 단계">
+          <li data-step="agency">
+            <span class="num">1</span><a href="#agency">대리검정&nbsp;신청</a>
+          </li>
           <li data-step="upload">
-            <span class="num">1</span
-            ><a href="#upload">검정서<span class="label-long"> 올리기</span></a>
+            <span class="num">2</span><a href="#upload">처방서&nbsp;올리기</a>
           </li>
           <li data-step="result">
-            <span class="num">2</span
-            ><a href="#result">분석<span class="label-long"> 결과</span></a>
+            <span class="num">3</span><a href="#result">분석&nbsp;결과</a>
           </li>
           <li data-step="prescription">
-            <span class="num">3</span
-            ><a href="#prescription"><span class="label-long">필지별 </span>처방</a>
+            <span class="num">4</span><a href="#prescription">필지별&nbsp;처방</a>
           </li>
-          <li data-step="order">
-            <span class="num">4</span><a href="#order">주문서</a>
-          </li>
-          <li data-step="paid"><span class="num">5</span><span>결제 완료</span></li>
+          <li data-step="order"><span class="num">5</span><a href="#order">주문</a></li>
         </ol>
       </div>
     </div>
@@ -62,96 +64,44 @@
     <main class="view vision" data-view="landing" id="top">
       <section class="vision-section vision-hero" aria-labelledby="vision-hero-title">
         <div class="vision-content">
-          <h1 id="vision-hero-title">
-            한 작기 비료값, <span><mark>115만 원</mark> 차이</span>
-          </h1>
-          <a class="vision-button" href="#upload">검정서로 비료값 계산하기</a>
-        </div>
-      </section>
-
-      <section
-        class="vision-section vision-problem"
-        id="problem"
-        aria-labelledby="vision-problem-title"
-      >
-        <div class="vision-content">
-          <h2 id="vision-problem-title">밭이 달라도 같은 비료를 사셨나요?</h2>
-          <p>
-            가까운 두 필지인데, 논의 칼륨은 적정 상한의 1.6배였고 고구마밭은 하한의 절반에도
-            못 미쳤습니다.
+          <h1 id="vision-hero-title">한 작기 비료값, <span><mark>약 80만 원</mark> 절감</span></h1>
+          <p class="vision-hero-note">
+            상추 6,600평 농가 검정 결과 기준 · 표준시비량 대비 · 농협 비료 판매가
           </p>
-        </div>
-      </section>
-
-      <section
-        class="vision-section vision-result"
-        id="value"
-        aria-labelledby="vision-result-title"
-      >
-        <div class="vision-content">
-          <h2 id="vision-result-title">검정서로 보는 세 농가</h2>
-          <div class="vision-panel">
-            <div class="case-switch" role="group" aria-label="농가별 검정 결과">
-              <button type="button" data-case="A" aria-pressed="true">A 상추</button
-              ><button type="button" data-case="B" aria-pressed="false">B 벼</button
-              ><button type="button" data-case="C" aria-pressed="false">C 고구마</button>
-            </div>
-            <p class="vision-caption" id="vision-report-caption" aria-live="polite"></p>
-            <div
-              class="vision-table-scroll"
-              tabindex="0"
-              role="region"
-              aria-labelledby="vision-report-caption"
-            >
-              <table aria-labelledby="vision-report-caption">
-                <thead>
-                  <tr>
-                    <th>항목</th>
-                    <th>측정값</th>
-                    <th>판정</th>
-                    <th>적정 범위</th>
-                  </tr>
-                </thead>
-                <tbody data-render="landing-report"></tbody>
-              </table>
-            </div>
-            <p class="case-note" id="vision-case-note" aria-live="polite"></p>
+          <div class="hero-ctas">
+            <a class="vision-button" href="#agency">무료 대리검정 신청</a>
+            <a class="vision-ghost" href="#upload">이미 검정서가 있어요 →</a>
           </div>
         </div>
       </section>
 
-      <section
-        class="vision-section vision-prescription"
-        id="prescription-preview"
-        aria-labelledby="vision-prescription-title"
-      >
-        <div class="vision-content">
-          <h2 id="vision-prescription-title">밭 한 곳, 최적 상태와 지금 상태</h2>
-          <p>
-            작물에 가장 알맞은 토양을 100으로 놓고, 지금 토양의 생산성·품질과 줄일 수 있는 비료량을
-            계산했습니다.
-          </p>
-          <div class="vision-panel analysis-panel">
-            <div class="case-switch" role="group" aria-label="농가별 최적 상태 비교">
-              <button type="button" data-analysis="A" aria-pressed="true">A 상추</button
-              ><button type="button" data-analysis="B" aria-pressed="false">B 벼</button
-              ><button type="button" data-analysis="C" aria-pressed="false">C 고구마</button>
-            </div>
-            <div data-render="landing-analysis" aria-live="polite"></div>
-          </div>
-          <div class="photo-chart" data-landing-cost hidden></div>
-          <a class="sub-link" href="#example">비료값 계산 조건 보기 →</a>
+      <section class="plain-band" id="how" aria-labelledby="how-title">
+        <div class="wrap">
+          <h2 id="how-title">이렇게 진행됩니다</h2>
+          <ol class="how-steps">
+            <li>
+              <b>1</b>
+              <h3>무료 대리검정 신청</h3>
+              <p>필지와 작물만 적어 주세요. 저희가 밭에 가서 흙을 떠 농업기술센터 검정을 대신 맡깁니다.</p>
+            </li>
+            <li>
+              <b>2</b>
+              <h3>처방서 올리기</h3>
+              <p>검정이 끝나면 받은 처방서를 올려 주세요. 필지마다 흙 상태를 분석해 드립니다.</p>
+            </li>
+            <li>
+              <b>3</b>
+              <h3>필지별 처방 · 주문</h3>
+              <p>필지마다 비료를 몇 kg 줄지 알려 드리고, 그대로 섞어 필지 이름을 붙인 포대로 보내 드립니다.</p>
+            </li>
+          </ol>
         </div>
       </section>
 
-      <section class="vision-section vision-start" id="how" aria-labelledby="vision-start-title">
-        <div class="vision-content">
-          <h2 id="vision-start-title">
-            우리 밭에는 <span class="keep-phrase">몇 kg이</span> 필요할까요?
-          </h2>
-          <p>검정서를 올리면 필지별 사용량과 구매할 포대 수를 확인할 수 있습니다.</p>
-          <a class="vision-button" href="#upload">검정서로 비료값 계산하기</a>
-          <a class="sub-link" href="#agency">검정서가 없다면 대리 신청서 작성</a>
+      <section class="plain-band" id="case" aria-labelledby="example-title">
+        <div class="wrap">
+          <h2 id="example-title">예시 · 상추 6,600평 농가</h2>
+          <div class="example-figures" data-render="landing-example"></div>
         </div>
       </section>
     </main>
@@ -160,63 +110,24 @@
     <main class="view app" data-view="upload" hidden>
       <div class="wrap">
         <div class="view-head">
-          <p class="eyebrow">토양검정</p>
-          <h1>토양검정서 올리기</h1>
+          <h1>처방서 올리기</h1>
           <p class="lead">
-            필지별 면적을 적고 검정서를 올려 주세요. 텍스트 파일에서는 측정값을 읽어옵니다. 사진이나
-            PDF를 올렸다면 검정값을 직접 입력해 주세요.
+            대리검정으로 받은 처방서(또는 토양검정서)를 필지마다 올려 주세요. PDF, 사진, 텍스트
+            파일을 올릴 수 있습니다.
           </p>
         </div>
 
-        <div id="upload-editor">
-          <section class="farm-edit" aria-labelledby="farm-edit-title">
-            <div class="farm-edit-head">
-              <h2 id="farm-edit-title">농가 정보</h2>
-              <button class="btn btn-text btn-sm" type="button" id="reset-farm">
-                농가 정보 초기화
-              </button>
-            </div>
-            <fieldset class="crop-choices">
-              <legend>작물</legend>
-              <label><input type="radio" name="crop" value="고구마" /><span>고구마</span></label
-              ><label><input type="radio" name="crop" value="상추" /><span>상추</span></label
-              ><label><input type="radio" name="crop" value="벼" /><span>벼</span></label>
-            </fieldset>
-            <div class="crop-ranges" id="crop-ranges" aria-live="polite"></div>
-            <div class="field">
-              <span>필지별 재배면적</span>
-              <div class="parcel-list" id="parcel-list"></div>
-            </div>
-            <p class="crop-note" id="crop-note" hidden>
-              검정값(유기물·유효인산·칼륨 등)으로 추천량을 계산합니다. 검정서에 질소·인산·칼리
-              추천량이 적혀 있으면 그 값을 입력해 주세요. 입력한 추천량을 우선 적용합니다.
-            </p>
-          </section>
-        </div>
-        <div class="slots" id="slots"></div>
+        <div class="pcards" id="slots"></div>
         <div class="sample-actions">
+          <button class="btn btn-ghost btn-sm" type="button" id="add-parcel-card">
+            + 필지 추가
+          </button>
           <button class="btn btn-ghost btn-sm" type="button" id="load-sample">데모</button>
+          <button class="btn btn-text btn-sm" type="button" id="reset-upload">처음부터 다시</button>
           <a class="btn btn-text btn-sm" id="sample-result" href="#result" hidden>
-            입력한 값으로 분석 보기 →
+            올린 검정서로 분석 보기 →
           </a>
-          <a class="btn btn-text btn-sm" href="#agency">검정 대리 신청서 작성 →</a>
-        </div>
-
-        <div class="report flat inputs-card" id="inputs-card" hidden>
-          <div class="report-head">
-            <strong>필지별 입력값</strong>
-            <button class="btn btn-text btn-sm" type="button" id="reset-values">
-              입력값 초기화
-            </button>
-          </div>
-          <div id="season-inputs" class="season-only"></div>
-          <div class="table-scroll garlic-only">
-            <table>
-              <thead data-render="thead"></thead>
-              <tbody id="inputs-body"></tbody>
-            </table>
-          </div>
-          <p class="report-foot">수정한 값은 분석과 견적에 바로 반영됩니다.</p>
+          <a class="btn btn-text btn-sm" href="#agency">검정서가 없다면 대리 신청 →</a>
         </div>
 
         <div class="actions">
@@ -235,11 +146,28 @@
     <main class="view app" data-view="result" hidden>
       <div class="wrap">
         <div class="view-head">
-          <p class="eyebrow">토양검정</p>
-          <h1>필지별 토양 분석</h1>
+          <h1>분석 결과</h1>
+          <p class="lead">필지마다 흙 속 양분을 그 작물의 적정 범위와 비교했습니다.</p>
         </div>
 
         <div class="season-only" id="season-results"></div>
+
+        <details class="report flat inputs-card" id="inputs-card" hidden>
+          <summary>검정 수치 확인·고치기</summary>
+          <div class="report-head">
+            <span class="muted">검정서에서 읽은 값입니다. 고치면 분석과 처방에 바로 반영됩니다.</span>
+            <button class="btn btn-text btn-sm" type="button" id="reset-values">
+              입력값 초기화
+            </button>
+          </div>
+          <div id="season-inputs" class="season-only"></div>
+          <div class="table-scroll garlic-only">
+            <table>
+              <thead data-render="thead"></thead>
+              <tbody id="inputs-body"></tbody>
+            </table>
+          </div>
+        </details>
         <div class="sum-cards garlic-only" data-render="summary"></div>
 
         <div class="sub-head garlic-only">
@@ -281,19 +209,12 @@
       <div class="wrap">
         <div class="view-head">
           <h1>필지별 비료 처방</h1>
-          <p class="lead">
-            검정값으로 필지마다 질소·인산·칼리를 몇 kg 줄지 계산했습니다. 표준시비량보다 줄일 성분과
-            더 줄 성분을 확인하세요.
-          </p>
+          <p class="lead">필지마다 어떤 비료를 줄이고 늘릴지 알려 드립니다.</p>
         </div>
 
         <section class="rx-hero" data-render="rx-hero" aria-live="polite"></section>
         <section class="season-only">
           <div class="rx-grid rx-cards" id="season-plans"></div>
-          <p class="fine">
-            단위는 1,000㎡당 성분량(kg)입니다. ▼는 표준시비량보다 적게, ▲는 더 많이 주는 성분입니다.
-            맞춤 비료 무게는 질소·인산·칼리 함량 합계 40%로 환산했습니다.
-          </p>
         </section>
         <div data-quote="farm"></div>
         <div class="rx-grid garlic-only" data-render="rx-full"></div>
@@ -404,6 +325,20 @@
       </div>
     </main>
 
+    <!-- ===== Order history ===== -->
+    <main class="view app" data-view="orders" hidden>
+      <div class="wrap">
+        <div class="view-head">
+          <h1>주문 내역</h1>
+          <p class="lead">이 기기에서 결제한 맞춤 비료 주문입니다. 주문을 누르면 필지별 포대와 받는 곳을 볼 수 있습니다.</p>
+        </div>
+        <div data-render="orders"></div>
+        <div class="actions">
+          <a class="btn btn-text" href="#top">← 처음으로</a>
+        </div>
+      </div>
+    </main>
+
     <!-- ===== 5. Payment complete ===== -->
     <main class="view app" data-view="paid" hidden>
       <div class="wrap">
@@ -411,76 +346,68 @@
       </div>
     </main>
 
-    <main class="view app" data-view="example" hidden>
-      <div class="wrap">
-        <div class="view-head">
-          <p class="eyebrow">A 농가 · 수원 영화동</p>
-          <h1>상추 한 작기의 비료값</h1>
-          <p class="lead">
-            세 농가의 검정값으로 계산한 처방과 표준시비량의 비료값 비교입니다. 비료 가격을 사는 곳의
-            가격으로 바꿔 보세요.
-          </p>
-        </div>
-        <div data-quote="example"></div>
-        <a class="btn btn-primary" href="#upload">우리 밭 비료값 비교하기 →</a>
-      </div>
-    </main>
     <main class="view app" data-view="agency" hidden>
       <div class="wrap">
         <div class="view-head">
-          <p class="eyebrow">토양검정</p>
-          <h1>검정 대리 신청서</h1>
+          <h1>무료 대리검정 신청</h1>
           <p class="lead">
-            검정을 맡길 지역과 필지를 적어 주세요. 작성한 신청서는 이 기기에 저장하거나 인쇄할 수
-            있습니다.
+            필지와 작물만 적어 주세요. 전화로 날을 정해 저희가 밭에 가서 흙을 떠 오고, 농업기술센터
+            토양검정을 무료로 대신 받아 처방서를 전해 드립니다.
           </p>
+        </div>
+        <div class="skip-box">
+          <p><b>이미 토양검정서가 있으신가요?</b> 신청하지 않고 바로 추천을 받을 수 있습니다.</p>
+          <a class="btn btn-primary btn-lg" href="#upload">검정서 있어요 · 바로 추천 받기 →</a>
         </div>
         <div class="farm-fields">
           <label class="field">시·도<select id="province"></select></label>
           <label class="field">시·군·구<select id="farm-place"></select></label>
         </div>
-        <div id="agency-editor"></div>
-        <section class="agency-note">
-          <h2>신청 내용 확인</h2>
-          <div data-render="agency-review"></div>
-          <p>
-            흙은 필지별로 나눠 담고 봉투에 필지 이름을 적으세요. 제출 방법과 대리 접수 가능 여부는
-            관할 농업기술센터에서 확인할 수 있습니다.
-          </p>
-          <p class="fine">신청서를 저장해도 농업기술센터에 전송되지는 않습니다.</p>
-        </section>
-        <div class="actions">
-          <a href="#top">처음으로</a
-          ><button class="btn btn-primary" id="submit-request">신청서 저장</button>
+        <div id="agency-editor">
+          <section class="farm-edit" aria-labelledby="farm-edit-title">
+            <div class="farm-edit-head">
+              <h2 id="farm-edit-title">필지</h2>
+              <button class="btn btn-text btn-sm" type="button" id="reset-farm">처음부터 다시</button>
+            </div>
+            <div class="parcel-list" id="parcel-list"></div>
+          </section>
         </div>
-        <a href="#progress" id="last-request" hidden>저장한 신청서 보기 →</a>
+        <div class="farm-fields">
+          <label class="field">신청인 이름<input id="req-name" autocomplete="name" /></label>
+          <label class="field"
+            >연락처<input
+              id="req-phone"
+              type="tel"
+              inputmode="tel"
+              autocomplete="tel"
+              placeholder="010-0000-0000"
+          /></label>
+        </div>
+        <p class="fine">입력한 정보는 이 기기에만 저장되고 어디에도 전송되지 않습니다.</p>
+        <div class="actions">
+          <a class="btn btn-text" href="#top">← 처음으로</a>
+          <div class="right">
+            <span class="muted" id="request-status" aria-live="polite"></span>
+            <button class="btn btn-primary btn-lg" type="button" id="submit-request">
+              무료로 신청하기
+            </button>
+          </div>
+        </div>
+        <p><a href="#progress" id="last-request" hidden>신청 내역 보기 →</a></p>
       </div>
     </main>
+    <!-- ===== 신청 완료 ===== -->
+    <main class="view app" data-view="applied" hidden>
+      <div class="wrap" id="applied"></div>
+    </main>
+    <!-- ===== 신청 내역 ===== -->
     <main class="view app" data-view="progress" hidden>
       <div class="wrap">
         <div class="view-head">
-          <p class="eyebrow">토양검정 대리 신청</p>
-          <h1 id="receipt-title">신청서와 검정 기록</h1>
+          <h1>신청 내역</h1>
+          <p class="lead">무료 대리검정을 신청한 내역과 지금 어디까지 왔는지 보여 드립니다.</p>
         </div>
-        <label id="request-picker" hidden
-          >저장한 신청서
-          <select id="request-list"></select
-        ></label>
         <div id="receipt"></div>
-        <button class="btn btn-ghost" id="print-request" data-print>신청서 인쇄</button>
-        <a href="#agency">신청 정보 입력으로 돌아가기</a>
-      </div>
-    </main>
-    <main class="view app" data-view="agency-cost" hidden>
-      <div class="wrap">
-        <div class="view-head">
-          <p class="eyebrow">토양검정 대리 신청</p>
-          <h1>검정 결과로 보는 비료값</h1>
-          <p id="receipt-farm"></p>
-        </div>
-        <div id="receipt-values"></div>
-        <div data-quote="agency"></div>
-        <a href="#progress">필지별 진행 상태로 돌아가기</a>
       </div>
     </main>
     <footer>
