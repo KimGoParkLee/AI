@@ -36,7 +36,7 @@ export async function seed(page, items, raw = false) {
 }
 
 export function farmSeed(parcels, values = {}, extra = {}) {
-  const list = parcels.map((p) => ({ id: p.id, area: p.m2 / M2, crop: p.crop || "상추" }));
+  const list = parcels.map((p) => ({ id: p.id, area: p.m2 / M2, crop: p.crop || "상추", ...(p.cropSet ? { cropSet: true } : {}) }));
   const vals = {};
   for (const p of parcels) if (p.values) vals[p.id] = { _own: true, ...p.values };
   Object.assign(vals, values);
