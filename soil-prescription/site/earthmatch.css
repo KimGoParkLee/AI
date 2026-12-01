@@ -285,6 +285,197 @@ button:disabled {
   padding-left: 12px;
   border-left: 2px solid var(--accent);
 }
+/* ----- 판정 색 (과잉 주황 · 적정 초록 · 부족 파랑) ----- */
+.judge {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 40px;
+  font-size: 0.85em;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.judge.over {
+  color: var(--over);
+  background: color-mix(in srgb, var(--over) 18%, transparent);
+}
+.judge.ok {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+}
+.judge.low {
+  color: var(--low);
+  background: color-mix(in srgb, var(--low) 18%, transparent);
+}
+/* ----- 분석 결과 막대: 한 줄 요약 + 얇은 막대, 넓은 화면에서 두 칸 ----- */
+.tracks.compact {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+}
+@media (max-width: 760px) {
+  .tracks.compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.tracks.compact .track-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 10px 0;
+}
+.track-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.track-top h3 {
+  font-size: 16px;
+}
+.track-top strong {
+  font-size: 16px;
+  white-space: nowrap;
+}
+.track-range {
+  font-size: 13px;
+  color: var(--muted);
+}
+.tracks.compact .measure .track {
+  height: 20px;
+  margin: 0 6px;
+}
+/* ----- 처방 요약: 비료값·비료량 절감을 크게 ----- */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  grid-column: 1 / -1;
+}
+.kpi {
+  display: grid;
+  gap: 4px;
+  padding: 16px 18px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.kpi span {
+  font-size: 15px;
+  color: var(--copy);
+}
+.kpi strong {
+  font-size: clamp(28px, 4.2vw, 46px);
+  line-height: 1.15;
+  color: var(--accent);
+}
+.kpi small {
+  font-size: 14px;
+  color: var(--muted);
+}
+.rx-hero > .eyebrow {
+  grid-column: 1 / -1;
+}
+.rx-hero .rx-hero-chips {
+  grid-column: 1 / -1;
+}
+@media (max-width: 600px) {
+  .kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.quality-note {
+  font-size: 13px;
+  color: #c4cbc6;
+  margin-left: 6px;
+}
+sub {
+  font-size: 0.68em;
+  vertical-align: -0.25em;
+  line-height: 0;
+}
+/* ----- 성분별 비교 ----- */
+.cmp {
+  display: grid;
+}
+.cmp-row {
+  display: grid;
+  grid-template-columns: 80px minmax(80px, 1fr) auto minmax(170px, auto) minmax(170px, auto);
+  gap: 8px 18px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.cmp-name {
+  font-weight: 700;
+}
+.cmp-bars {
+  display: grid;
+  gap: 4px;
+}
+.cmp-bars i {
+  display: block;
+  height: 8px;
+}
+.cmp-bars .std {
+  background: #8d968f;
+}
+.cmp-bars .rec {
+  background: var(--accent);
+}
+.cmp-kg {
+  font-size: 15px;
+  color: var(--copy);
+  white-space: nowrap;
+}
+.cmp-kg b {
+  color: var(--ink);
+  font-size: 17px;
+}
+.cmp-diff,
+.cmp-won {
+  font-weight: 700;
+  font-size: 18px;
+  text-align: right;
+  white-space: nowrap;
+}
+.cmp-diff small,
+.cmp-won small {
+  font-size: 13px;
+  font-weight: 500;
+}
+.cmp .down {
+  color: var(--ok);
+}
+.cmp .up {
+  color: var(--over);
+}
+.cmp-row.total {
+  border-top: 2px solid var(--copy);
+}
+.cmp-row.total .cmp-won {
+  font-size: 24px;
+  color: var(--accent);
+}
+@media (max-width: 760px) {
+  .cmp-row {
+    grid-template-columns: 1fr auto;
+  }
+  .cmp-bars {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+  .cmp-kg {
+    grid-column: 1 / -1;
+    order: 2;
+  }
+  .cmp-diff {
+    order: 4;
+    text-align: left;
+  }
+  .cmp-won {
+    order: 5;
+  }
+}
 /* ----- 처방 화면 강조 ----- */
 .btn-lg {
   min-height: 54px;

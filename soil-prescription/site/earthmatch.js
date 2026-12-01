@@ -420,9 +420,9 @@
     });
   }
   const COMPONENTS = [
-    { key: "rn", name: "질소 N" },
-    { key: "rp", name: "인산 P₂O₅" },
-    { key: "rk", name: "칼리 K₂O" },
+    { key: "rn", name: "질소 N", html: "질소 N" },
+    { key: "rp", name: "인산 P₂O₅", html: "인산 P<sub>2</sub>O<sub>5</sub>" },
+    { key: "rk", name: "칼리 K₂O", html: "칼리 K<sub>2</sub>O" },
   ];
   const blendFraction = 0.4; // Quote assumption: made-to-order ratio, 40% total N + P₂O₅ + K₂O.
   const present = (x) => Number.isFinite(x) && x >= 0;
@@ -462,11 +462,14 @@
     },
   ];
   // 적정 범위 비교 규칙: 초과 → 최소량, 적정 → 표준, 부족 → 부족 비율만큼 증량(최대 1.5배).
+  // why 문구는 '흙에 든 양'을 주어로 쓴다. 처방량이 모자란다는 뜻으로 읽히지 않게.
   function rangeRule(std, x, n) {
-    if (x > n.max) return { rate: Math.min(std, MIN_RATE), why: "적정 초과 → 최소량" };
-    if (x >= n.min) return { rate: std, why: "적정 → 표준량" };
+    const soil = "흙 속 " + n.name + " " + fmt(x, n.d) + " (적정 " + rangeText(n) + ")";
+    if (x > n.max)
+      return { rate: Math.min(std, MIN_RATE), why: soil + " 많음 → 최소량만" };
+    if (x >= n.min) return { rate: std, why: soil + " 알맞음 → 표준량" };
     const up = Math.min(1.5, 1 + (n.min - x) / n.min);
-    return { rate: std * up, why: "부족 → 표준의 " + fmt(up, 2) + "배" };
+    return { rate: std * up, why: soil + " 모자람 → 표준의 " + fmt(up, 2) + "배로 늘림" };
   }
   // 토양 검정값으로 작기당 추천 성분량(kg/10a)을 계산한다.
   function soilRecommendation(crop, v) {
@@ -482,9 +485,9 @@
       return {
         rates: [v.om <= 20 ? 24 : v.om <= 30 ? 20 : 16, floor(p), floor(k)],
         why: [
-          "유기물 " + fmt(v.om, 0) + "g/kg 구간",
-          "검정식 " + fmt(p, 1) + (p < MIN_RATE ? " → 최소량" : ""),
-          "검정식 " + fmt(k, 1) + (k < MIN_RATE ? " → 최소량" : ""),
+          "흙 속 유기물 " + fmt(v.om, 0) + "g/kg → 유기물 구간 기준량",
+          "흙 속 유효인산 " + fmt(v.p, 0) + " → 검정식 " + fmt(p, 1) + (p < MIN_RATE ? ", 최소량만" : ""),
+          "흙 속 칼륨 " + fmt(v.k, 2) + " → 검정식 " + fmt(k, 1) + (k < MIN_RATE ? ", 최소량만" : ""),
         ],
         method: "노지상추 검정식",
         sources: ["lettuce"],
@@ -499,8 +502,11 @@
       return {
         rates: [Math.max(0, n), floor(p), k.rate],
         why: [
-          "검정식" + (present(v.si) ? "" : " · 유효규산 미측정 → " + RICE_SIO2_ASSUMED + " 가정"),
-          "검정식 " + fmt(p, 1) + (p < MIN_RATE ? " → 최소량" : ""),
+          "흙 속 유기물 " +
+            fmt(v.om, 0) +
+            " → 검정식" +
+            (present(v.si) ? "" : " (유효규산 미측정, " + RICE_SIO2_ASSUMED + "으로 계산)"),
+          "흙 속 유효인산 " + fmt(v.p, 0) + " → 검정식 " + fmt(p, 1) + (p < MIN_RATE ? ", 최소량만" : ""),
           k.why,
         ],
         method: "벼 검정식 + 적정 범위 비교",
@@ -513,7 +519,7 @@
       const k = rangeRule(std[2], v.k, m.k);
       return {
         rates: [std[0], p.rate, k.rate],
-        why: ["질소 검정값 없음 → 표준량", p.why, k.why],
+        why: ["질소는 검정 항목이 아니어서 표준량", p.why, k.why],
         method: "적정 범위 비교",
         sources: ["range"],
       };
@@ -567,19 +573,21 @@
     const pct = (y) => Math.max(0, Math.min(100, ((y - n.lo) / (hi - n.lo)) * 100));
     const s = status(n, x);
     return (
-      '<div class="track-row"><div class="track-label"><h3>' +
+      '<div class="track-row"><div class="track-top"><h3>' +
       n.name +
-      "</h3><p>적정 " +
+      "</h3><strong>" +
+      fmt(x, n.d) +
+      ' <span class="unit">' +
+      n.unit +
+      '</span> <span class="judge ' +
+      s +
+      '">' +
+      word(n, s) +
+      '</span></strong></div><p class="track-range">적정 ' +
       rangeText(n) +
       " " +
       n.unit +
-      '</p></div><div class="measure"><strong>' +
-      fmt(x, n.d) +
-      " " +
-      n.unit +
-      " · " +
-      word(n, s) +
-      '</strong><div class="track" aria-hidden="true"><div class="rail"></div><div class="optband" style="left:' +
+      '</p><div class="measure"><div class="track" aria-hidden="true"><div class="rail"></div><div class="optband" style="left:' +
       pct(n.min) +
       "%;width:" +
       (pct(n.max) - pct(n.min)) +
@@ -604,7 +612,9 @@
         let chart = "";
         if (metrics.length && known.length)
           chart =
-            '<div class="tracks">' + known.map((n) => rangeRow(n, vals[n.key])).join("") + "</div>";
+            '<div class="tracks compact">' +
+            known.map((n) => rangeRow(n, vals[n.key])).join("") +
+            "</div>";
         else if (COMPONENTS.every((n) => present(vals[n.key]))) {
           const largest = Math.max(1, ...COMPONENTS.map((n) => vals[n.key]));
           chart =
@@ -671,7 +681,7 @@
           '<div class="nut ' +
           dir +
           '"><span>' +
-          n.name +
+          n.html +
           "</span><strong>" +
           formatKg(plan.rates[i]) +
           "</strong><small>" +
@@ -750,15 +760,14 @@
         "A 농가 · 노지 상추 · 21,848㎡ · 2024.11.11 검정 · 적정 범위 이탈 6개(pH·유기물·인산·칼륨·칼슘·마그네슘)",
       issue: "심한 양분 불균형",
       value: "비료비 절감 · 상품성 개선",
+      quality: "상품률 · 팔 수 있는 상추의 비율",
       now: [
-        { label: "전체 수확량", mid: 95, low: 85, high: 100 },
-        { label: "상품률", mid: 95, low: 90, high: 100 },
-        { label: "판매 가능 수확량", mid: 90.25, low: 76.5, high: 100 },
+        { label: "수확량", mid: 95, low: 85, high: 100 },
+        { label: "품질", mid: 95, low: 90, high: 100 },
       ],
       gain: [
-        { label: "생산량", mid: 5.3, low: 0, high: 17.6 },
-        { label: "상품률", mid: 5.3, low: 0, high: 11.1 },
-        { label: "판매 가능 수확량", mid: 10.8, low: 0, high: 30.7 },
+        { label: "수확량", mid: 5.3, low: 0, high: 17.6 },
+        { label: "품질", mid: 5.3, low: 0, high: 11.1 },
       ],
       why: "칼륨이 적정 상한의 4.8배이고 마그네슘도 많은데 칼슘은 부족합니다. 칼슘 흡수가 막히면 잎끝마름(팁번)으로 상품성이 떨어질 수 있습니다.",
     },
@@ -767,13 +776,14 @@
         "B 농가 · 벼(일반답) · 2,221㎡ · 2025.05.08 검정 · 적정 범위 이탈 4개(유기물·인산·칼륨·칼슘) · 유효규산 미측정",
       issue: "양분 과잉",
       value: "비료비 절감 · 밥맛 관리",
+      quality: "식미치 · 밥맛 점수",
       now: [
-        { label: "전체 수확량", mid: 97, low: 92, high: 100 },
-        { label: "식미치", mid: 97, low: 95, high: 100 },
+        { label: "수확량", mid: 97, low: 92, high: 100 },
+        { label: "품질", mid: 97, low: 95, high: 100 },
       ],
       gain: [
-        { label: "생산량", mid: 3.1, low: 0, high: 8.7 },
-        { label: "식미치", mid: 3.1, low: 0, high: 5.3 },
+        { label: "수확량", mid: 3.1, low: 0, high: 8.7 },
+        { label: "품질", mid: 3.1, low: 0, high: 5.3 },
       ],
       why: "유기물이 많아 질소가 겹쳐 들어가면 벼가 쓰러지기 쉽고, 쌀 단백질이 늘어 밥맛이 떨어질 수 있습니다.",
     },
@@ -782,13 +792,14 @@
         "C 농가 · 고구마 · 3,306㎡ · 2024.08.12 검정 · 적정 범위 이탈 5개(pH·유기물·인산·칼륨·칼슘)",
       issue: "양분 부족",
       value: "수확량 · 상품성 향상",
+      quality: "외관 상품성 · 팔기 좋은 크기의 비율",
       now: [
-        { label: "전체 수확량", mid: 85, low: 75, high: 95 },
-        { label: "외관 상품성", mid: 85, low: 75, high: 95 },
+        { label: "수확량", mid: 85, low: 75, high: 95 },
+        { label: "품질", mid: 85, low: 75, high: 95 },
       ],
       gain: [
-        { label: "생산량", mid: 17.6, low: 5.3, high: 33.3 },
-        { label: "외관 상품성", mid: 17.6, low: 5.3, high: 33.3 },
+        { label: "수확량", mid: 17.6, low: 5.3, high: 33.3 },
+        { label: "품질", mid: 17.6, low: 5.3, high: 33.3 },
       ],
       why: "칼륨이 적정 하한의 44%라 고구마가 덜 굵어질 수 있고, pH 7.3에서는 질긴 섬유질이 늘 수 있습니다.",
     },
@@ -802,6 +813,7 @@
         (r) =>
           '<div class="optimal-row"><div class="optimal-head"><span>' +
           r.label +
+          (r.label === "품질" ? ' <small class="quality-note">' + a.quality + "</small>" : "") +
           "</span><strong>" +
           pct(r.mid) +
           '</strong></div><div class="optimal-rail" aria-hidden="true"><i class="optimal-mid" style="width:' +
@@ -820,7 +832,7 @@
           pct(g.mid) +
           "</strong><span>" +
           g.label +
-          "</span><small>" +
+          " 개선</span><small>" +
           pct(g.low) +
           "~" +
           pct(g.high) +
@@ -898,9 +910,11 @@
           n.unit +
           "</span></td><td>" +
           fmt(val, n.d) +
-          "</td><td>" +
+          '</td><td><span class="judge ' +
+          status(n, val) +
+          '">' +
           word(n, status(n, val)) +
-          "</td><td>" +
+          "</span></td><td>" +
           rangeText(n) +
           "</td></tr>"
         );
@@ -1667,24 +1681,64 @@
   }
   function quoteDetails(q) {
     if (!q) return "";
-    const rows = COMPONENTS.map(
-      (n, i) =>
-        '<tr><th scope="row">' +
-        n.name +
-        "</th><td>" +
-        formatKg(q.std[i]) +
-        "kg</td><td>" +
-        formatKg(q.rec[i]) +
-        "kg</td><td>" +
-        money(q.unit[i]) +
-        "</td><td>" +
-        money((q.std[i] - q.rec[i]) * q.unit[i]) +
-        "</td></tr>",
+    // 비교값이 먼저 보이게: 표준 → 처방 막대, 줄어든 양(%), 아낀 돈을 크게.
+    const max = Math.max(...q.std, ...q.rec, 1);
+    const line = (label, kgStd, kgRec, won, cls, scale = max) => {
+      const d = kgRec - kgStd;
+      const pct = kgStd ? (d / kgStd) * 100 : 0;
+      const dir = d <= 0 ? "down" : "up";
+      return (
+        '<div class="cmp-row ' +
+        (cls || "") +
+        '"><div class="cmp-name">' +
+        label +
+        '</div><div class="cmp-bars" aria-hidden="true"><i class="std" style="width:' +
+        (kgStd / scale) * 100 +
+        '%"></i><i class="rec" style="width:' +
+        (kgRec / scale) * 100 +
+        '%"></i></div><div class="cmp-kg">' +
+        formatKg(kgStd) +
+        "kg → <b>" +
+        formatKg(kgRec) +
+        'kg</b></div><div class="cmp-diff ' +
+        dir +
+        '">' +
+        (dir === "down" ? "▼ " : "▲ ") +
+        formatKg(Math.abs(d)) +
+        "kg <small>(" +
+        (dir === "down" ? "−" : "+") +
+        fmt(Math.abs(pct), 1) +
+        '%)</small></div><div class="cmp-won ' +
+        (won >= 0 ? "down" : "up") +
+        '">' +
+        money(Math.abs(won)) +
+        "<small>" +
+        (won >= 0 ? " 절감" : " 더 듦") +
+        "</small></div></div>"
+      );
+    };
+    const rows = COMPONENTS.map((n, i) =>
+      line(n.html, q.std[i], q.rec[i], (q.std[i] - q.rec[i]) * q.unit[i]),
     ).join("");
+    const total = line(
+      "합계",
+      sum(q.std),
+      sum(q.rec),
+      q.oldTotal - q.newTotal,
+      "total",
+      Math.max(sum(q.std), sum(q.rec), 1),
+    );
     return (
-      '<h3>성분별 계산</h3><p class="fine">같은 필지에 표준시비량대로 줄 때와 토양검정 결과로 계산한 양만 줄 때를 비교했습니다. 차액이 양수면 절감입니다.</p><div class="table-scroll"><table><thead><tr><th>성분</th><th>표준시비량</th><th>검정 처방</th><th>성분 1kg 값</th><th>차액</th></tr></thead><tbody>' +
+      '<h3>성분별 비교</h3><p class="fine">같은 필지에 표준시비량대로 줄 때(회색)와 검정 처방대로 줄 때(초록)를 비교했습니다. 성분 1kg 값은 질소 ' +
+      money(q.unit[0]) +
+      " · 인산 " +
+      money(q.unit[1]) +
+      " · 칼리 " +
+      money(q.unit[2]) +
+      '입니다.</p><div class="cmp">' +
       rows +
-      "</tbody></table></div>"
+      total +
+      "</div>"
     );
   }
   /* ---------- 처방 요약 · 주문서 · 결제 완료 ---------- */
@@ -1718,21 +1772,36 @@
         );
       })
       .join("");
+    const lessKg = stdKg - recKg;
+    const kgPct = stdKg ? (Math.abs(lessKg) / stdKg) * 100 : 0;
+    const wonPct = q.oldTotal ? (Math.abs(saved) / q.oldTotal) * 100 : 0;
     return (
-      '<div class="rx-hero-main"><p class="eyebrow">처방 요약</p><p class="rx-hero-title">필지 ' +
+      '<p class="eyebrow">처방 요약 · 필지 ' +
       q.items.length +
-      "곳에 성분량 <b>" +
-      formatKg(recKg) +
-      'kg</b></p><p class="rx-hero-sub">표준시비량 ' +
-      formatKg(stdKg) +
-      "kg보다 " +
-      formatKg(Math.abs(stdKg - recKg)) +
-      "kg " +
-      (stdKg >= recKg ? "적게" : "많이") +
-      " · 비료값 <b>" +
+      '곳, 표준시비량대로 줄 때와 비교</p><div class="kpis"><div class="kpi">' +
+      '<span>비료값</span><strong>' +
       money(Math.abs(saved)) +
-      (saved >= 0 ? " 절감" : " 더 듦") +
-      '</b></p></div><ul class="rx-hero-chips" aria-label="필지별 표준 대비 증감">' +
+      " " +
+      (saved >= 0 ? "절감" : "더 듦") +
+      "</strong><small>" +
+      money(q.oldTotal) +
+      " → " +
+      money(q.newTotal) +
+      " (" +
+      (saved >= 0 ? "−" : "+") +
+      fmt(wonPct, 1) +
+      '%)</small></div><div class="kpi"><span>비료량</span><strong>' +
+      formatKg(Math.abs(lessKg)) +
+      "kg " +
+      (lessKg >= 0 ? "감소" : "증가") +
+      "</strong><small>성분량 " +
+      formatKg(stdKg) +
+      "kg → " +
+      formatKg(recKg) +
+      "kg (" +
+      (lessKg >= 0 ? "−" : "+") +
+      fmt(kgPct, 1) +
+      '%)</small></div></div><ul class="rx-hero-chips" aria-label="필지별 표준 대비 증감">' +
       chips +
       "</ul>"
     );
@@ -1872,10 +1941,10 @@
   function renderPaid() {
     const o = orderStore.last;
     if (!o)
-      return '<div class="view-head"><p class="eyebrow">5단계 · 결제</p><h1>결제한 주문이 없습니다</h1><p class="lead">주문서에서 받는 곳과 결제 수단을 입력한 뒤 결제해 주세요.</p></div><a class="btn btn-primary" href="#order">주문서로 가기</a>';
+      return '<div class="view-head"><h1>결제한 주문이 없습니다</h1><p class="lead">주문서에서 받는 곳과 결제 수단을 입력한 뒤 결제해 주세요.</p></div><a class="btn btn-primary" href="#order">주문서로 가기</a>';
     return (
       '<div class="paid-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
-      '<div class="view-head"><p class="eyebrow">5단계 · 결제 완료</p><h1>결제가 완료되었습니다</h1><p class="lead">처방대로 배합한 맞춤 비료를 필지 이름을 붙인 포대로 보내 드립니다. 포대에 적힌 필지에 그대로 뿌리면 됩니다.</p></div>' +
+      '<div class="view-head"><h1>결제가 완료되었습니다</h1><p class="lead">처방대로 배합한 맞춤 비료를 필지 이름을 붙인 포대로 보내 드립니다. 포대에 적힌 필지에 그대로 뿌리면 됩니다.</p></div>' +
       '<dl class="paid-meta"><div><dt>주문번호</dt><dd>' +
       o.no +
       "</dd></div><div><dt>결제 금액</dt><dd>" +
@@ -1930,15 +1999,6 @@
         : q && delta < 0
           ? "검정 처방대로면 비료값이 <span><mark>" + amount + "</mark> 더 듭니다</span>"
           : "같은 밭, 비료값은 <span>얼마나 다를까요?</span>";
-    document.getElementById("hero-basis").textContent = q
-      ? "A 농가 상추 " +
-        fmt(q.area, 0) +
-        "㎡ · 성분량 " +
-        formatKg(q.std.reduce((a, b) => a + b, 0)) +
-        "kg → " +
-        formatKg(q.rec.reduce((a, b) => a + b, 0)) +
-        "kg · 농협 단비 가격 기준"
-      : "가격 설정에서 비교 조건을 확인하세요.";
     document.querySelector("[data-landing-cost]").innerHTML = q ? barChart(q) : "";
   }
   function updateEarth() {
