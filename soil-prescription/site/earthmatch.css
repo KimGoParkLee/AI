@@ -458,7 +458,7 @@ sub {
 }
 @media (max-width: 760px) {
   .cmp-row {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
   }
   .cmp-bars {
     grid-column: 1 / -1;
@@ -471,6 +471,12 @@ sub {
   .cmp-diff {
     order: 4;
     text-align: left;
+  }
+  /* 대체 글꼴은 글자 폭이 넓다. 좁은 화면에서는 줄을 바꿔 넘치지 않게 한다. */
+  .cmp-kg,
+  .cmp-diff,
+  .cmp-won {
+    white-space: normal;
   }
   .cmp-won {
     order: 5;
@@ -3125,3 +3131,172 @@ details.quote-sheet.more > summary {
 .order-table .mix-tag.down { color: #fff; background: var(--cold); }
 .order-table .mix-tag.up { color: #fff; background: var(--hot); }
 .order-table .mix-tag.same { color: #062; background: var(--good); }
+
+/* 예시 값 경고 · 저장 실패 배너 · 입력 오류 안내 */
+.demo-warn {
+  margin: 0 0 24px;
+  padding: 14px 18px;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+.demo-warn[hidden] {
+  display: none;
+}
+.order-history > li > .demo-warn {
+  margin-bottom: 8px;
+}
+.storage-banner {
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+.field-msg {
+  display: block;
+  margin-top: 4px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pcard-read span.need {
+  background: color-mix(in srgb, var(--over) 16%, transparent);
+  color: var(--ink);
+}
+.upload-error {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+footer .btn {
+  margin-left: auto;
+}
+
+/* 접근성: 흰 글씨 배경은 대비 4.5 이상이 되게 더 진한 색을 쓴다 */
+:root {
+  --cold-bg: #1f5fbf;
+  --hot-bg: #c0211d;
+}
+.site-header .header-action {
+  color: var(--accent-ink);
+}
+.site-header .header-action.ghost {
+  color: var(--ink);
+}
+.do.down,
+.order-table .mix-tag.down,
+.gauge.low .z.low {
+  background: var(--cold-bg);
+}
+.do.up,
+.save-big.up,
+.order-table .mix-tag.up,
+.gauge.over .z.over {
+  background: var(--hot-bg);
+}
+.do small {
+  opacity: 1;
+}
+.save-big p {
+  color: inherit;
+}
+.order-table .mix-tag.same {
+  color: #03210d;
+}
+.stepper a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+}
+.storage-banner button {
+  margin-left: 12px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 2px solid var(--bg);
+  background: transparent;
+  color: var(--bg);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* 좁은 화면의 주문 표: 행을 카드처럼 쌓아 금액이 스크롤 없이 보이게 한다.
+   표 의미는 role 속성으로 유지하고, 머리글 행은 화면에서만 숨긴다. */
+@media (max-width: 640px) {
+  .order-sheet .order-table {
+    font-size: 16px;
+  }
+  .order-table,
+  .order-table tbody,
+  .order-table tfoot,
+  .order-table tr,
+  .order-table th,
+  .order-table td {
+    display: block;
+  }
+  .order-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .order-table tr {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .order-table th[scope="row"] {
+    padding: 4px 0 8px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+  }
+  .order-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 0;
+    text-align: right;
+  }
+  .order-table td::before {
+    content: attr(data-label);
+    flex: none;
+    max-width: 50%;
+    color: var(--muted);
+    font-weight: 700;
+    text-align: left;
+  }
+  .order-table {
+    min-width: 0;
+  }
+  .order-table .mix {
+    min-width: 0;
+  }
+  .order-table .mix li {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+}
+/* 좁은 화면 + 대체 글꼴: 긴 산정식과 머리글 버튼이 화면을 밀어내지 않게 한다. */
+@media (max-width: 640px) {
+  .quote-sheet li {
+    overflow-wrap: anywhere;
+  }
+  .cost-line > div:first-child {
+    flex-wrap: wrap;
+  }
+  .site-header .nav-actions,
+  .site-header .header-action {
+    min-width: 0;
+    white-space: normal;
+  }
+}
